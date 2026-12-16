@@ -1,12 +1,12 @@
 // Кожен рухомий сегмент об'єднуємо окремо.
 const people=new Map(),meals=new Map();
 function character(parent,id,role,suit){
- const outfit=suit&&textiles[suit[0]];
+ const outfit=suit&&textiles[suit[0]],avatar=role==='owner'?s.avatar||{}:{};
  const root=group(parent),body=group(root),torso=group(body),head=group(body,0,.815,0);
- const player=role==='owner',chef=role==='cook',wait=role==='wait',skin=['#ffc08d','#bd7146','#ffcf9d','#e89961','#955133','#f8af7a'][id%6],
- hair=['#512820','#201e29','#ad4626','#623327','#372327','#f7b544','#823529'][id%7],
+ const player=role==='owner',chef=role==='cook',wait=role==='wait',skin=skinColors[avatar.skin??id%6],
+ hair=hairColors[avatar.hair??id%7],
  shirt=outfit?outfit[1]:player?'#ffba39':role?chef?white:wait?'#fff1d6':'#80b8c3':['#f3a623','#4474c0','#eb6343','#9365bb','#149981','#f57895','#588fbb'][id%7],
- pants=role?'#24333b':['#205274','#704534','#37405c'][id%3],apron=outfit?outfit[2]:player?'#1c5148':chef?white:wait?mint:'#305374';
+ pants=role?'#24333b':['#205274','#704534','#37405c'][id%3],apron=avatar.apron!=null?apronColors[avatar.apron]:outfit?outfit[2]:player?'#1c5148':chef?white:wait?mint:'#305374';
  const arms=[],legs=[],knees=[],elbows=[];let spoon;
  const eyes=group(head,0,-.021,0);
  if(player){
@@ -53,6 +53,15 @@ function character(parent,id,role,suit){
  for(let i=-2;i<=2;i++){
   const a=i*.61;
   ball(head,Math.sin(a)*.164,.114-Math.abs(i)*.019,Math.cos(a)*.144,.082,.081+(i===-1?.032:0),.073,hair)
+ }
+ if(avatar.style===1)for(let i=0;i<12;i++){
+  const a=i*TAU/12;
+  ball(head,Math.sin(a)*.183,.125+.021*Math.sin(i*4),Math.cos(a)*.154,.08,.085,.08,hair)
+ }
+ if(avatar.style===2)for(const q of [-1,1])ball(head,q*.186,-.024,-.045,.079,.204,.135,hair);
+ if(avatar.style===3){
+  ball(head,0,.114,-.23,.129,.116,.118,hair);
+  cylinder(head,0,.139,-.208,.1,.025,red)
  }
  if(suit)headwear(head,suit[1],apron,outfit[3]);else if(chef){
   cylinder(head,0,.217,0,.222,.163,white,.88);
@@ -101,7 +110,7 @@ function dishModel(key,parent,x,y,z,dish,scale){
  model.alive=true
 }
 function person(key,id,role,x,z,yaw,action,dish,index){
- const suit=role?outfitOf(index):null,mark=suit?.join();
+ const suit=role?outfitOf(index):null,mark=(suit?.join()||'')+(role==='owner'?JSON.stringify(s.avatar):id);
  let a=people.get(key);
  if(a&&(a.role!==role||a.mark!==mark)){
   const tray='tray'+key;if(meals.has(tray)){release(meals.get(tray).g);meals.delete(tray)}

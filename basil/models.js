@@ -361,7 +361,7 @@ function chalk(p,x){
  box(g,0,0,0,1.34,.815,.119,oak,.026);
  box(g,0,0,.065,1.24,.72,.03,'#233f36');
  decal(g,0,0,.09,1.22,.694,texture(512,288,(a,w,h)=>{
-  a.textAlign='center';a.fillStyle='#ffe09d';a.font='bold 59px Georgia';a.fillText('MENU',w/2,68);
+  a.textAlign='center';a.fillStyle='#ffe09d';a.font='bold 59px Georgia';a.fillText('МЕНЮ',w/2,68);
   a.fillRect(71,86,370,2);a.font='600 32px Rubik';a.fillStyle='#fff6d4';
   for(let i=0;i<3;i++){
    const r=recipes[s.menu[i]??s.menu[0]];
@@ -428,7 +428,15 @@ function wall3(root,len,windows){
   const sign=group(root,s.expand?5.863:4.26,1.489,.115);
   box(sign,0,0,0,2.212,.804,.112,oak,.052);box(sign,0,0,.053,2.117,.716,.052,dark,.023);
   print(sign,0,.063,.089,1.86,.393,s.name.toUpperCase(),'#ffe4a6');
-  print(sign,0,-.167,.089,.891,.176,'•  BISTRO  •');
+  print(sign,0,-.167,.089,1.03,.176,level()>=18?'• РЕСТОРАН •':'• БІСТРО •');
+  if(level()>=10){
+   for(const y of [-.345,.345])box(sign,0,y,.092,2.04,.03,.02,gold);
+   for(let i=-1;i<=1;i++)ball(sign,i*.18,.418,.02,.06,i?.06:.09,.05,gold)
+  }
+  if(s.trophy)for(const q of [-1,1]){
+   rod(sign,[.54*q,-.25,.105],[.92*q,-.16,.105],.012,gold);
+   for(let i=0;i<4;i++)ball(sign,q*(.62+.08*i),-.203+i*.019,.111,.029,.065,.016,gold).rotation.z=-q*.54
+  }
   if(s.expand)for(let i=0;i<2;i++){
    box(root,(len+7)/2,1.225+i*.464,.155,len-7.37,.068,.286,wood);
    for(let j=0;j<(len-7.6)*6;j++)bottle(root,7.327+j*.164,1.262+i*.465,.174,[mint,red,green,gold][(i+j)%4],.186+.054*(j%3))
@@ -447,7 +455,9 @@ function ground(g){
  const w=width(),h=depth();
  box(g,w/2,-.182,h/2,w+.19,.323,h+.19,'#a5613d',.03);
  box(g,w/2,-.049,h/2,w+.105,.062,h+.105,oak);
- surface(g,w/2,0,h/2,w,h,true);
+ const inside=Math.min(h,terraceRow());
+ surface(g,w/2,0,inside/2,w,inside,true);
+ if(inside<h)deck(g,w,inside,h);
  for(const [x,z,len,yaw] of [[0,h,3,0],[4,h,w-4,0],[w,h,h,PI/2]]){
   const a=group(g,x,0,z,yaw),green=themes[s.theme][1];
   box(a,len/2,.101,0,len,.201,.159,green);
@@ -465,7 +475,7 @@ function ground(g){
 }
 function outdoors3(g,groves=[g,g]){
  const w=width(),h=depth();
- box(g,w/2,-.53,h/2,85,.174,85,'#9ac460');
+ box(g,w/2,-.53,h/2,85,.174,85,['#9ac460','#8ebc53','#cfa653','#e4eef4'][season()]);
  box(g,w/2,-.441,h/2,w+5.3,.145,h+5.35,'#c59365',.056);
  for(let i=-3;i<=w+2;i++)for(let k=-3;k<=h+2;k++){
   if(i>=0&&i<w&&k>=0&&k<h)continue;
@@ -487,15 +497,16 @@ function outdoors3(g,groves=[g,g]){
   }
  }
  const tree=(x,z,hue,size,parent=g)=>{
+  const palette=season()===2?['#cc7435','#e79b36','#b85a30']:season()===3?['#92b7ad','#6fa297','#c6dad7']:[['#7db534','#74af44','#92c947'],['#4f994e','#489153','#77b754']][hue];
   const a=group(parent,x,-.43,z);a.scale.setScalar(size);
   shadow(a,0,0,1.9,1.72,.016);
   cylinder(a,0,.65,0,.076,1.31,'#8a5033',1.8,9);
   for(let i=0;i<6;i++){
    const x=Math.sin(i*2.7)*.45,z=Math.cos(i*2.7)*.45,y=1.2+i*.098;
    if(i%2)rod(a,[0,.73,0],[x,y,z],.062,brown);
-   ball(a,x,y,z,.511,.596,.522,[['#7db534','#74af44','#92c947'],['#4f994e','#489153','#77b754']][hue][i%3],8)
+   ball(a,x,y,z,.511,.596,.522,palette[i%3],8)
   }
-  ball(a,0,1.94,0,.661,.628,.626,hue?'#7eb74c':'#a5ca3e',9)
+  ball(a,0,1.94,0,.661,.628,.626,season()===3?'#edf6f5':season()===2?'#f1af32':hue?'#7eb74c':'#a5ca3e',9)
  };
  for(let i=-4;i<=15;i+=2){
   tree(i,-2.02,i%4?1:0,.947+Math.cos(i*3)*.157,groves[0]);
@@ -525,7 +536,7 @@ function outdoors3(g,groves=[g,g]){
  for(const x of [-.288,.288])for(const z of [-1,1])rod(board,[x,0,z*.244],[x,.976,0],.038,wood);
  const m=group(board,0,.55,.134);m.rotation.x=-.234;
  box(m,0,0,0,.61,.677,.067,oak,.021);box(m,0,0,.042,.54,.606,.023,'#274338');
- print(m,0,.175,.057,.495,.144,'MENU');for(let i=0;i<4;i++)box(m,0,.029-i*.075,.059,.355+.044*Math.cos(i),.016,.008,cream);
+ print(m,0,.175,.057,.495,.144,s.campaign?'АКЦІЯ':'МЕНЮ');for(let i=0;i<4;i++)box(m,0,.029-i*.075,.059,.355+.044*Math.cos(i),.016,.008,cream);
  // Уздовж вулиці — лавка та припаркований скутер.
  const bench=group(g,w+1.65,-.33,h*.685,-PI/2);
  for(const x of [-.65,.65]){

@@ -126,18 +126,19 @@ function rebuildDecor(){
  renderer.shadowMap.needsUpdate=true
 }
 function drawWorld(){
- const stamp=JSON.stringify([s.day,s.expand,s.name,s.gear,s.theme,s.design,s.upgrades,s.menu.slice(0,3),s.menu.slice(0,3).map(i=>s.prices[i])]);
+ const stamp=JSON.stringify([s.day,s.expand,level(),s.trophy,s.name,s.gear,s.theme,s.design,s.upgrades,s.menu.slice(0,3),s.menu.slice(0,3).map(i=>s.prices[i])]);
  if(baseKey!==stamp){
   if(district){release(back);release(left);release(hall)}
-  if(!district||district.userData.expand!==s.expand){
+  if(!district||district.userData.stamp!==[s.expand,season(),s.campaign].join()){
    if(district)release(district);
-   district=group(world);district.userData.expand=s.expand;
+   district=group(world);district.userData.stamp=[s.expand,season(),s.campaign].join();
    const garden=group(district);groves=[group(district),group(district)];
-   outdoors3(garden,groves);groves.forEach(a=>bake(a));bake(garden)
+   outdoors3(garden,groves);seasonalGarden(garden);groves.forEach(a=>bake(a));bake(garden)
   }
   pendantLights[0].position.set(width()*.5,1.45,.928);pendantLights[1].position.set(1,1.4,depth()*.5);
   baseKey=stamp;hall=group(district);ground(hall);kitchen3(hall);festival(hall);bake(hall);
-  back=wall3(group(district),width(),false);left=wall3(group(district,0,0,depth(),PI/2),depth(),true);
+  back=wall3(group(district),width(),false);const length=Math.min(terraceRow(),depth());
+  left=wall3(group(district,0,0,length,PI/2),length,true);
   renderer.shadowMap.needsUpdate=true
  }
  drawGrid();syncActors();updateCamera()
@@ -368,9 +369,13 @@ function animateWorld(now){
   const dx=x-clamp(x,rail()+W*.18,W*.82),dy=y-clamp(y,H*.34,H*.66);
   if(dx||dy){focus=null;pan(-dx*.24,-dy*.24)}
  }
- const dusk=s.run?clamp((s.run.t-38)/27,0,1):0;
- sun.color.setRGB(1,.878-dusk*.29,.697-dusk*.35);sky.intensity=1.72-dusk*.41;
- const cooking=s.run?.workers.some(a=>a.action==='cook'&&!a.path.length&&a.x<3.25);
+ animateStreet(now);
+ const dusk=s.run?clamp((s.run.t-35)/28,0,1):0;
+ const morning=s.run?Math.max(0,1-s.run.t/16):.24;
+ sun.intensity=2.01-dusk*.94-morning*.24;
+ fill.intensity=.75+dusk*.24;
+ sun.color.setRGB(1,.878-dusk*.29-morning*.12,.697-dusk*.35-morning*.13);sky.intensity=1.72-dusk*.41;
+ const cooking=s.run?.workers.some(a=>a.action==='cook'&&!a.path.length&&a.x===stations().stove);
  for(let i=0;i<steam.length;i++){
   const t=(now*.0008+i*.253)%1,a=steam[i];
   a.position.set(2.5+(i%2?.21:-.21)+Math.sin(t*6+i)*.044,.835+t*.61,.555);

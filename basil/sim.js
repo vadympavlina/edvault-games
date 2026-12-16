@@ -4,8 +4,8 @@ const ingredients={
  milk:['Молоко','',3],bean:['Кава','',4],berry:['Ягоди','',4],fish:['Риба','',6]
 };
 const gear={
- board:['Дошка','',0,1],stove:['Плита','',70,1],coffee:['Кавомашина','',120,1],oven:['Піч для піци','',215,2],
- cold:['Морозильник','',290,3],grill:['Гриль','',335,4]
+ board:['Дошка','',0,1],stove:['Плита','',70,3],coffee:['Кавомашина','',135,5],oven:['Піч для піци','',235,8],
+ cold:['Морозильник','',640,12],grill:['Гриль','',980,16]
 };
 const recipes=[
  ['Брускета','','stove',['flour','tomato'],14,0,1,3],
@@ -49,7 +49,7 @@ const pieces={
  carpet:['Килим «Кілім»',35,0,1],round:['Плетений килим',35,0,1],tile:['Килим «Море»',35,0,1]
 };
 const mats=['carpet','round','tile'],isMat=p=>mats.includes(p.type);
-const owner=()=>({role:'owner',name:'Власник',rank:1});
+const owner=(state=s)=>({role:'owner',name:state.avatar?.name||'Власник',rank:1});
 const designDefaults=()=>({floor:0,wall:0,cabinets:0,top:0,awning:0,pendants:0,fabric:0,trim:1});
 const tier=k=>s.upgrades[k]||1;
 const cookTime=(r,n=1,rank=1)=>(r.time+n*.6)*(1-.2*(tier(r.gear)-1))/(1+(rank-1)*.32);
@@ -75,7 +75,7 @@ const occasions=[
 const starterEvents=[5,7,8,6];
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 function fresh(name=''){
- return {self:{},outfits:{},special:null,design:designDefaults(),upgrades:{},assist:false,relief:0,v:2,name,opening:true,theme:0,cash:10,xp:0,day:1,rating:4.5,expand:0,
+ return {self:{},outfits:{},special:null,design:{...designDefaults(),trim:0,wall:7,awning:3,top:1},career:true,upgrades:{},assist:false,relief:0,v:2,name,opening:true,theme:0,cash:10,xp:0,day:1,rating:4.5,expand:0,
  pieces:[{id:1,type:'t2',x:2,y:3,r:1,style:0}],
  seq:1,gear:[],learned:[starterDish.id],menu:[starterDish.id],prices:recipes.map(r=>r.price),auto:true,
  stock:{flour:0,tomato:8,cheese:0,leaf:8,milk:0,bean:0,berry:0,fish:0},
@@ -101,7 +101,7 @@ function loadGame(){
   }
   v.assist??=true;v.self??={};v.outfits??={};v.special??=null;
   if(v.run){
-   if(!v.run.workers.some(w=>w.role==='owner'))v.run.workers.push({...owner(),id:-1,x:4,y:1,path:[],job:null,action:'idle'});
+   if(!v.run.workers.some(w=>w.role==='owner'))v.run.workers.push({...owner(v),id:-1,x:4,y:1,path:[],job:null,action:'idle'});
    for(const w of v.run.workers)if(w.action==='pickup'){
     const p=v.run.parties.find(a=>a.id===w.job);if(p)p.phase='pickup'
    }
@@ -117,8 +117,8 @@ function save(){
  try{localStorage.setItem(saveKey,JSON.stringify(s))}catch{if(!storageFail){storageFail=true;toast('Сховище недоступне. Гра триває без збереження.')}}
 }
 // Ширина, глибина, ціна та рівень для переходу до наступного залу.
-const halls=[[6,5,165,2],[9,7,300,2],[10,8,625,3],[11,9,990,4],[12,10]];
-const level=()=>1+Math.floor(s.xp/75), width=()=>halls[s.expand][0],depth=()=>halls[s.expand][1],
+const halls=[[6,5,190,7],[9,7,780,10],[10,8,1750,15],[11,11,3600,18],[13,12]];
+const level=()=>s.run?.rank??rankAt(s.xp), width=()=>halls[s.expand][0],depth=()=>halls[s.expand][1],
  door=()=>({x:3,y:depth()-1}), pass=()=>({x:4,y:1}),
  eventId=(day=s.day)=>day===1?0:(!s.expand&&starterEvents[day-2])||1+(day-2)%(occasions.length-1),
  unit=k=>eventId()===5?Math.max(1,Math.round(ingredients[k][2]*.75)):ingredients[k][2],
@@ -221,13 +221,14 @@ function startDay(){
  if(s.run||!s.name)return;
  if(!s.pieces.some(p=>capacity(p)))return toast('Додай хоча б один столик');
  if(!s.menu.length)return toast('Спочатку обери страви в меню');
+ if(level()<3&&!s.menu.some(i=>plates(recipes[i]))&&needsHelp()){s.stock.tomato+=5;s.stock.leaf+=5;s.relief=s.day}
  if(!s.menu.some(i=>plates(recipes[i])||s.auto&&shortage(recipes[i],1)<=s.cash)){openPanel('stock');toast('Потрібні продукти для першого замовлення');return}
  const tables=s.pieces.filter(capacity).length,extra=Math.max(0,s.expand-1)*2;
  const helpers=s.staff.filter(a=>s.assist||a.role==='cook'&&!s.self.order||a.role==='wait'&&(!s.self.ready||!s.self.ask)).length;
  const demand=7+level()+extra+(eventId()===3?3:0)+Math.round(s.rating-4);
  const pace=(s.assist?7:5)+extra+helpers*4+Math.min(6,s.day-1);
- const count=s.opening?2:Math.min(s.expand?23:2*tables+1,pace,demand);
- s.run={offer:null,t:0,next:0,count,arrived:0,serial:0,parties:[],served:0,miss:0,sales:0,tips:0,supply:0,orders:{},reasons:{},xp:0,wages:wages(),stars:0,
+ const count=s.opening?2:Math.min(23,2*tables+1,pace,demand)+(s.campaign==='ad'?3:0);
+ s.run={rank:level(),goal:dailyGoal(),reviews:[],campaign:s.campaign,offer:null,t:0,next:0,count,arrived:0,serial:0,parties:[],served:0,miss:0,sales:0,tips:0,supply:0,orders:{},reasons:{},xp:0,wages:wages(),stars:0,
  workers:s.staff.map((w,i)=>({...w,id:i,...kitchenSeat(i),path:[],job:null,action:'idle'})).concat({...owner(),id:-1,x:4,y:1,path:[],job:null,action:'idle'})};
  save();drawWorld();notifyScene();tone('open');
 }
@@ -240,13 +241,14 @@ function selectDish(p){
  for(const r of options){
   const premium=s.prices[r.id]/r.price;
   const score=(.5+Math.random())*(tipBonus(r)?2.25:1)/premium**3;
-  if(score>value){value=score;best=r}
+  const choice=score*preference(p,r);
+  if(choice>value){value=choice;best=r}
  }
  if(!best)return false;
  const r=best,extra=shortage(r,p.n);
  if(extra){s.cash-=extra;s.run.supply+=extra}
  for(const k of r.needs)s.stock[k]=Math.max(0,s.stock[k]-p.n);
- p.dish=r.id;p.bonus=tipBonus(r);p.special=r.id===specialId();p.price=s.prices[r.id]+p.bonus;p.priceRatio=s.prices[r.id]/r.price;
+ p.dish=r.id;p.special=r.id===specialId();p.bonus=tipBonus(r)+(p.special&&s.run.campaign==='taste'?12:0);p.price=s.prices[r.id]+p.bonus;p.priceRatio=s.prices[r.id]/r.price;
  return true;
 }
 function arrive(d){
@@ -257,8 +259,10 @@ function arrive(d){
  else if(s.day===1)requested=[2,1,3,2,1,2,3,1,2][d.arrived%9];
  else requested=d.arrived<4?[2,1,3,2][d.arrived]:pick([1,1,2,2,2,3,3,4]);
  // У малому залі приймаємо бронювання лише на наявні місця.
- const n=s.expand===0?Math.min(requested,Math.max(...s.pieces.map(capacity))):requested;
- d.parties.push({id:++d.serial,n,phase:'queue',born:d.t,look:Math.floor(Math.random()*16),path:[],x:3,y:depth()});
+ const profile=guestProfile(d,requested);
+ const n=['regular','critic'].includes(profile.kind)?1:Math.min(requested,Math.max(...s.pieces.map(capacity)));
+ if(n<3&&profile.kind==='family')profile.kind='neighbor';
+ d.parties.push({id:++d.serial,n,phase:'queue',born:d.t,...profile,path:[],x:3,y:depth()});
  d.arrived++;d.next=d.t+((eventId()===3?52:56)/d.count)*(.87+Math.random()*.25)
 }
 function stepTo(a,dt,v){
@@ -272,17 +276,20 @@ function stepTo(a,dt,v){
 }
 function lose(p,why){
  const d=s.run;d.miss+=p.n;d.reasons[why]=(d.reasons[why]||0)+p.n;
+ review(d,p,2,why==='Черга'?'Не вдалося дочекатися вільного столика.':why==='Замалий стіл'?'Для нас не було великого стола.':'Моє замовлення закінчилося.');
+ if(p.kind==='critic')d.critic=2;
  p.phase='gone';floatAt(door(),why,'bad')
 }
 function paid(p,t){
  const d=s.run,r=recipes[p.dish],value=p.price*p.n;
- const stars=Math.max(2,Math.min(5,5.1+Math.min(.6,comfort()*.045)-Math.max(0,p.wait-13)*.09-(p.priceRatio-1)*3));
- const tips=(eventId()===9?12:0)+Math.max(0,Math.floor(value*(stars-3)*.058))+(eventId()===1&&p.n>=3?9:eventId()===6?8:0);
- const old=level();
+ const patience=p.kind==='business'?9:p.kind==='family'?17:13;
+ const stars=Math.max(2,Math.min(5,5.1+(p.perfect?.5:0)+Math.min(.6,comfort()*.045)-Math.max(0,p.wait-patience)*.09-(p.priceRatio-1)*3));
+ const extraTips=(p.perfect?3*p.n:0)+(p.kind==='business'&&p.wait<=12?6:0)+(p.kind==='family'?4:0)+(t.y>=terraceRow()?5:0)+(p.kind==='regular'&&s.fans?.[p.name]?.dish===p.dish?8:0);
+ const tips=extraTips+(eventId()===9?12:0)+Math.max(0,Math.floor(value*(stars-3)*.058))+(eventId()===1&&p.n>=3?9:eventId()===6?8:0);
+ guestFeedback(d,p,t,stars);
  s.cash+=value+tips;d.extra=(d.extra||0)+(p.bonus||0)*p.n+(eventId()===9?12:0);d.sales+=value;d.tips+=tips;d.served+=p.n;d.stars+=stars*p.n;d.orders[r.id]=(d.orders[r.id]||0)+p.n;
  s.life.income+=value;s.life.served+=p.n;s.life.tips+=tips;s.xp+=p.n*5;d.xp+=p.n*5;
- if(level()>old){toast('Новий рівень '+level()+'! Заглянь у «Розвиток»');tone('level')}
- else tone('coin');
+ tone('coin');
  floatAt(t,'+'+(value+tips)+' мон.');p.phase='dirty';p.since=d.t;
  const exit=route(p.stand,door())||[];
  d.parties.push({id:++d.serial,n:p.n,from:p.id,look:p.look,phase:'exit',...p.stand,path:[...exit,{x:3,y:depth()}]});
@@ -363,7 +370,10 @@ function assign(w,d,p){
 function boostCooking(){
  const w=getOwner(s.run),p=s.run?.parties.find(a=>a.id===w?.job);
  if(!p||w.action!=='cook'||w.path.length||p.boosted)return;
- p.boosted=true;w.timer+=w.time*.35;tone();floatAt(stationFor(p),'Швидше на 35%')
+ const [lo,hi]=skillWindow(recipes[p.dish]),ratio=w.timer/w.time;
+ p.boosted=true;p.perfect=ratio>=lo&&ratio<=hi;
+ w.timer+=w.time*(p.perfect?.35:.12);tone(p.perfect?'coin':'tap');
+ floatAt(stationFor(p),p.perfect?'Ідеально! +3 за порцію':'Швидше на 12%')
 }
 function work(w,d,dt){
  const own=w.role==='owner';
@@ -397,7 +407,7 @@ function work(w,d,dt){
   p.progress=Math.min(1,w.timer/w.time);
   if(w.timer<w.time)return;
   if(p.takeaway){
-   const value=p.price*p.n+(d.t<=d.offer.due?30:0);
+   const value=(p.price+(p.perfect?3:0))*p.n+(d.t<=d.offer.due?30:0);
    s.cash+=value;s.life.income+=value;d.sales+=value;
    d.orders[p.dish]=(d.orders[p.dish]||0)+p.n;
    d.offer.state='done';d.offer.earned=value;p.phase='gone';
@@ -433,7 +443,7 @@ function tick(dt){
  const d=s.run;if(!d)return;
  // Урок не забирає час, поки гравець розглядається або читає підказку.
  if(!s.opening||s.assist||getOwner(d).job||!nextTask(d))d.t+=dt;
- if(!s.opening&&!d.offer&&d.t>=15){
+ if(level()>=11&&!s.opening&&!d.offer&&d.t>=15){
   const r=recipes[pick(s.menu)];
   d.offer={dish:r.id,n:3+s.day%3,price:r.price+4,state:'open'};
  }
@@ -443,9 +453,9 @@ function tick(dt){
   const t=s.pieces.find(t=>t.id===p.table);
   if(p.phase==='queue'){
    const available=s.pieces.filter(a=>capacity(a)>=p.n&&!d.parties.some(b=>b.table===a.id&&b.phase!=='gone')).sort((a,b)=>capacity(a)-capacity(b)||dist(a,door())-dist(b,door()));
-   const seat=available[0];
+   const seat=(p.kind==='regular'&&available.find(a=>a.id===s.fans?.[p.name]?.table))||available[0];
    if(!seat){
-    if(d.t-p.born>(s.day===1?34:14)+Math.min(6,comfort()))lose(p,s.pieces.some(a=>capacity(a)>=p.n)?'Черга':'Замалий стіл');
+    if(d.t-p.born>(s.day===1?34:p.kind==='business'?10:14)+Math.min(6,comfort()))lose(p,s.pieces.some(a=>capacity(a)>=p.n)?'Черга':'Замалий стіл');
     continue
    }
    if(!selectDish(p)){lose(p,'Немає продуктів');continue}
@@ -460,12 +470,15 @@ function tick(dt){
 }
 function finishDay(){
  const d=s.run;
- const score=d.served?Math.max(1,(d.stars+d.miss*2)/(d.served+d.miss)):2;
+ const weight=d.critic?5:0;
+ const score=d.served?Math.max(1,(d.stars+d.miss*2+weight*(d.critic||0))/(d.served+d.miss+weight)):2;
  s.rating=+(s.rating*.65+score*.35).toFixed(2);
- const net=d.sales+d.tips-d.supply-d.wages-s.expenses;
+ const net=d.sales+d.tips-d.supply-d.wages-s.expenses-(campaigns[d.campaign]?.[1]||0);
+ const rank=d.rank??level();
+ const awards=settleGoals(d);
  const aid=Math.max(0,60-(s.cash-d.wages));
  s.cash+=aid-d.wages;
- s.last={extra:d.extra||0,takeaway:d.offer?.earned||0,day:s.day,net,aid,market:s.expenses,served:d.served,miss:d.miss,sales:d.sales,tips:d.tips,supply:d.supply,wages:d.wages,xp:d.xp,reasons:d.reasons,orders:d.orders};
+ s.last={rank,earnedRank:rankAt(s.xp),awards,reviews:d.reviews||[],goal:d.goal,campaign:d.campaign,extra:d.extra||0,takeaway:d.offer?.earned||0,day:s.day,net,aid,market:s.expenses,served:d.served,miss:d.miss,sales:d.sales,tips:d.tips,supply:d.supply,wages:d.wages,xp:d.xp,reasons:d.reasons,orders:d.orders};
  s.history.unshift(s.last);s.history.length=Math.min(7,s.history.length);
- s.opening=false;s.day++;s.special=null;s.expenses=0;s.run=null;save();drawWorld();tone('level');openPanel('report');
+ s.campaign=null;s.opening=false;s.day++;s.special=null;s.expenses=0;s.run=null;save();drawWorld();tone(level()>rank?'level':'coin');openPanel('report');
 }

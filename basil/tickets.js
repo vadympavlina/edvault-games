@@ -23,7 +23,8 @@ function updateTickets(){
   const tag=$(key+'tag');
   if(button.dataset.phase!==p.phase){
    button.dataset.phase=p.phase;tag.dataset.phase=p.phase;
-   button.innerHTML='<span class="dish">'+(clean?glyph(stage[1]):r.icon)+'</span><div><small>Столик №'+t+'</small><strong>'+(clean?'Звільнити стіл':r.name+' ×'+p.n)+'</strong><span>'+stage[0]+'</span></div><em><i></i></em>';
+   button.title=({business:'Подай за 12 секунд, щоб отримати +6 монет',critic:'Відгук має більшу вагу',regular:'За улюблену страву +8 монет',family:'Додаткові чайові +4 монети',student:'Шукає доступні страви',tourist:'Хоче скуштувати страву дня'})[p.kind]||'';
+   button.innerHTML='<span class="dish">'+(clean?glyph(stage[1]):r.icon)+'</span><div><small>Столик №'+t+' · '+(p.kind==='neighbor'?'':(visitors[p.kind]||'')+' · ')+(p.name||'Гість')+'</small><strong>'+(clean?'Звільнити стіл':r.name+' ×'+p.n)+'</strong><span>'+stage[0]+'</span></div><em><i></i></em>';
    tag.innerHTML='<b>№'+t+'</b> '+(['ask','ready','dirty','clear','eat'].includes(p.phase)?glyph(stage[1]):r.icon+' ×'+p.n);
    tag.setAttribute('aria-label','Столик '+t+', '+r.name+', '+p.n+', '+stage[0]);tag.title='Стіл '+t+' · '+r.name+' ×'+p.n+' · '+stage[0]
   }

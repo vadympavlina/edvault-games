@@ -15,7 +15,7 @@ async function game(options){
  // Перевіряємо попередній набір меблів і ціни на збереженні з версії 1.
  await p.evaluate(()=>{
   const v=fresh('Базилік');
-  delete v.opening;
+  delete v.opening;delete v.career;
   Object.assign(v,{v:1,seq:11,cash:560,gear:['stove'],learned:[0,1],menu:[0,1]});
   v.pieces=[['fig',0,2],['t2',1,3],['t1',1,5],['t3',3,4],['t2',5,3],['t4',6,5],['t2',7,2],['flowers',0,6],['pot',8,4],['lamp',5,6],['case',8,2]]
    .map(([type,x,y],i)=>({id:i+1,type,x,y,r:i%2}));
@@ -24,6 +24,7 @@ async function game(options){
  await p.reload();
  await p.waitForFunction(()=>lastRender>0);
  assert.deepEqual(await p.evaluate(()=>[welcome.open,width(),depth(),s.cash,s.pieces.length]),[false,9,7,560,11]);
+ await p.evaluate(()=>{s.xp=journey.at(-1).xp;notifyScene()});
  return p;
 }
 try{

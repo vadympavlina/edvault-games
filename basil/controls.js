@@ -100,5 +100,5 @@ function projectGuide(){
  }
 }
 function boostName(r){
- return ({board:'Нарізати',coffee:'Збити',oven:'Підпекти',grill:'Перевернути',cold:'Змішати',stove:'Помішати'})[r.gear]
+ return ({board:'Нарізати',coffee:'Збити',oven:'Вийняти',grill:'Перевернути',cold:'Змішати',stove:'Помішати'})[r.gear]
 }

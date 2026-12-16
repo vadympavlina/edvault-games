@@ -59,7 +59,9 @@ function drawThumbnails(keys,pending){
   }
  }finally{renderer.setRenderTarget(null);target.dispose();release(plate);dirtyFrame=true}
 }
-function enterBuild(tab='look'){
+function enterBuild(tab=level()>=9?'look':'tables'){
+ if(level()<areas[tab])return toast('Цей розділ відкриється на рівні '+areas[tab]);
+ collection=0;
  if(s.run)return toast('Зал можна змінити після закриття');
  building=true;choice=null;undo=[];redo=[];lastScroll=0;section=tab;
  $('bubble').hidden=true;document.body.classList.add('building');
@@ -89,7 +91,7 @@ function library(){
  if(section==='kitchen')return samples('cabinets')+samples('top');
  if(section==='windows')return samples('awning');
  if(!catalogs[section])return samples(section);
- const catalog=catalogs[section].map(type=>({type,style:collection,r:choice?.type===type?choice.r:0}));
+ const catalog=catalogs[section].filter(k=>pieceLevel(k)<=level()).map(type=>({type,style:collection,r:choice?.type===type?choice.r:0}));
  thumbnails(catalog);
  const header=section==='lamps'?samples('pendants')+samples('trim'):'';
  return header+'<h4>'+categories[section]+'</h4><div class="objects">'+catalog.map(item=>{
@@ -125,8 +127,8 @@ function buildTools(reset=false){
  $('pieceCount').textContent=s.pieces.length;
  $('studioView').querySelector('[data-act="section:placed"]').setAttribute('aria-pressed',section==='placed');
  b.innerHTML='<div class="buildhead"><strong>Інтер’єр</strong>'+money(s.cash)+'<div class="row">'+tiny('undo','undo','Скасувати')+tiny('redo','undo','Повторити')+btn('Готово','done')+'</div></div>'+
- '<div class="categories">'+Object.entries(categories).map(([k,v])=>'<button data-act="section:'+k+'" aria-pressed="'+(section===k)+'">'+v+'</button>').join('')+'</div>'+
- (catalogs[section]?collectionPicker():'')+choiceBar()+
+ '<div class="categories">'+Object.entries(categories).filter(([k])=>areas[k]<=level()).map(([k,v])=>'<button data-act="section:'+k+'" aria-pressed="'+(section===k)+'">'+v+'</button>').join('')+'</div>'+
+ (catalogs[section]&&level()>=9?collectionPicker():'')+choiceBar()+
  '<div class="library">'+(section==='placed'?placedList():library())+'</div>';
  b.querySelector('[data-act=undo]').disabled=!undo.length;b.querySelector('[data-act=redo]').disabled=!redo.length;
  const tabs=b.querySelector('.categories'),item=tabs.querySelector('[aria-pressed=true]');
@@ -157,6 +159,8 @@ function put(pos){
  const item={...choice,x:pos.x,y:pos.y},why=placement(item);
  if(why)return toast(why);
  const index=s.pieces.findIndex(p=>p.id===item.id);
+ if(!item.id&&pieceLevel(item.type)>level())return;
+ if(!item.id&&capacity(item)&&tableCount()>=tableLimit())return toast('Ліміт столиків · '+tableLimit()+'. Розвивай зал.');
  if(item.id&&index<0)return buildAction('cancel');
  if(!item.id&&s.cash<pieces[item.type][1])return toast('Недостатньо монет');
  const original=s.pieces[index];
@@ -181,10 +185,10 @@ function buildAction(k,v,m){
  if(k==='plan')return togglePlan();
  if(k==='locate')return locate(+v);
  if(k==='sell')return sell();
- if(k==='section'){section=v;choice=null;return buildTools(true)}
+ if(k==='section'){if(!areas[v]||areas[v]>level())return;section=v;choice=null;return buildTools(true)}
  if(k==='choose'||k==='copy'){
   const type=k==='copy'?choice?.type:v;
-  if(!pieces[type])return;
+  if(!pieces[type]||pieceLevel(type)>level())return;
   if(s.cash<pieces[type][1])return toast('Недостатньо монет');
   choice={type,r:choice?.type===type?choice.r:0,style:collection}
  }else if(k==='cancel'){resetGestures();choice=null}
@@ -203,6 +207,7 @@ function buildAction(k,v,m){
   if(dest)hover(dest);
   return
  }else if(k==='finish'||k==='look'){
+  if(level()<9)return;
   remember();
   if(k==='look')Object.assign(s,lookAtDesign(+v));
   else if(v==='theme')s.theme=+m;

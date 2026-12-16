@@ -31,13 +31,46 @@ function headwear(g,n,fabric,accent){
  }
 }
 let fitting=-1;
+const skinColors=['#ffc08d','#bd7146','#ffcf9d','#e89961','#955133','#f8af7a'];
+const hairColors=['#512820','#201e29','#ad4626','#623327','#372327','#f7b544','#823529'];
+const apronColors=['#185446','#a3452c','#435480','#ede3b9','#624048','#305374'];
+function avatarPage(){
+ const a=s.avatar||{};
+ const colors=(label,key,palette,current)=>`<h4>${label}</h4><div class="swatchRow">${palette.map((c,i)=>`<button aria-label="${label} ${i+1}" data-act="avatar:${key}:${i}" aria-pressed="${i===current}" style="--tone:${c}"></button>`).join('')}</div>`;
+ return `<h4>Зачіска</h4><div class="filters">${['Коротка','Кучері','Каре','Пучок'].map((title,i)=>`<button data-act="avatar:style:${i}" aria-pressed="${i===(a.style||0)}">${title}</button>`).join('')}</div>`+
+ colors('Волосся','hair',hairColors,a.hair??0)+colors('Тон шкіри','skin',skinColors,a.skin??1)+colors('Фартух','apron',apronColors,a.apron??0)
+}
 function outfitPage(){
  if(fitting>=s.staff.length)fitting=-1;
- const [color,hat,detail]=outfitOf(fitting);
- const tabs=([owner(),...s.staff]).map((a,i)=>'<button aria-pressed="'+(fitting===i-1)+'" data-act="person:'+(i-1)+'">'+(i?' '+a.name:'Мій персонаж')+'</button>').join('');
- const options=(items,axis,index)=>items.map((n,i)=>'<button aria-pressed="'+(index===i)+'" data-act="dress:'+axis+':'+i+'">'+n+'</button>').join('');
- return '<div class="filters">'+tabs+'</div><div class="fitting"><div class="mirror"><img alt="Уніформа в 3D" id="portrait"><strong>'+ (fitting===-1?'Власник':team[s.staff[fitting].role][0])+'</strong></div><div><h4>Уніформа</h4><div class="textiles">'+textiles.map(([name,a,b,c],i)=>'<button aria-label="'+name+'" title="'+name+'" data-act="dress:0:'+i+'" aria-pressed="'+(i===color)+'"><i style="background:linear-gradient(135deg,'+a+' 40%,'+b+' 40% 86%,'+c+' 86%)"></i></button>').join('')+'</div><small>'+textiles[color][0]+'</small><h4>Головний убір</h4><div class="filters">'+options(hats,1,hat)+'</div><h4>Деталі</h4><div class="filters">'+options(badges,2,detail)+'</div></div></div><div class="row uniformEnd">'+link('Команда','staff')+btn('Готово','close')+'</div>'
+ const [color,hat,detail]=outfitOf(fitting),me=fitting===-1;
+ const tabs=s.staff.length?([owner(),...s.staff]).map((a,i)=>`<button aria-pressed="${fitting===i-1}" data-act="person:${i-1}">${i?a.name:'Мій персонаж'}</button>`).join(''):'';
+ const options=(items,axis,index)=>items.map((n,i)=>{
+  const min=axis===1?[1,10,6,1,1][i]:[5,1,9][i];
+  const locked=level()<min&&i!==index;
+  return `<button ${locked?'disabled':''} aria-pressed="${index===i}" data-act="dress:${axis}:${i}">${n}${locked?' · р. '+min:''}</button>`
+ }).join('');
+ const uniforms=textiles.map(([name,a,b,c],i)=>{
+  const need=[1,1,1,5,7,10,14,19][i];
+  return `<button aria-label="${name}" title="${name} · рівень ${need}" data-act="dress:0:${i}" aria-pressed="${i===color}" ${need>level()?'disabled':''}><i style="background:linear-gradient(135deg,${a} 40%,${b} 40% 86%,${c} 86%)"></i></button>`
+ }).join('');
+ return `${tabs?'<div class="filters">'+tabs+'</div>':''}<div class="fitting"><div><div class="mirror"><img alt="Образ у 3D" id="portrait">
+ ${me?'<label for="ownerName">Твоє ім’я</label><input placeholder="Власник" id="ownerName" maxlength="16" autocomplete="off">':'<strong>'+team[s.staff[fitting].role][0]+'</strong>'}
+ </div></div><div>${me?avatarPage():''}<h4>Одяг</h4><div class="textiles">${uniforms}</div><small>${textiles[color][0]}${level()<19?' · нові кольори з рівнями':''}</small><h4>Головний убір</h4><div class="filters">${options(hats,1,hat)}</div><h4>Деталі</h4><div class="filters">${options(badges,2,detail)}</div></div></div>
+ <div class="row uniformEnd">${link('Команда','staff')}${btn(s.opening?'До бістро':'Готово','close')}</div>`
 }
+function setupOutfit(){
+ if(fitting===-1){
+  const input=$('ownerName');
+  input.value=s.avatar?.name||'';
+  input.oninput=()=>{
+   s.avatar??={};s.avatar.name=input.value.trim();
+   const w=getOwner(s.run);if(w)w.name=owner().name;
+   save()
+  }
+ }
+ showOutfit()
+}
+
 function showOutfit(){
  const pic=new T.Scene(),camera=new T.OrthographicCamera(-.57,.57,1.35,-.056,.1,20);
  const role=fitting===-1?'owner':s.staff[fitting].role;

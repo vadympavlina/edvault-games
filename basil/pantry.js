@@ -15,7 +15,7 @@ occasions.forEach((o,i)=>o[2]=glyph(['sun','owner','coffee','oven','cold','gift'
 function market(){
  const relief=needsHelp()?row(glyph('gift'),'Допомога для бістро','Додамо томати й зелень для 8 порцій салату.',btn('Отримати','relief')):'';
  return relief+row(glyph('wait'),'Автодокупівля','Якщо продуктів бракує, доставка коштує ще 1 монету за одиницю.',btn(s.auto?'Увімкнено':'Вимкнено','auto',false,s.auto?'':'soft'))+
- '<div class="pantry">'+Object.entries(ingredients).map(([k,[title,art]])=>{
+ '<div class="pantry">'+Object.entries(ingredients).filter(([k])=>recipes.some(r=>r.level<=level()&&r.needs.includes(k))).map(([k,[title,art]])=>{
   const stock=s.stock[k],needed=s.menu.some(i=>recipes[i].needs.includes(k));
   return '<article><div>'+art+'<div><b>'+title+'</b><small class="'+(stock<4&&needed?'low':'')+'">'+stock+' шт. · '+money(unit(k))+' за шт.</small></div></div><em><i style="width:'+Math.min(100,stock*4)+'%"></i></em><div>'+[5,20].map(n=>btn('+'+n+' '+money(unit(k)*n),'buy:'+k+':'+n,false,n===5?'soft':'')).join('')+'</div></article>'
  }).join('')+'</div>'
@@ -28,8 +28,8 @@ function featureDish(){
 function menuPage(){
  const filters={all:'Усі',active:'У меню',available:'Вивчити',board:'Без техніки',stove:'Плита',coffee:'Напої',oven:'Випічка',cold:'Десерти',grill:'Гриль'};
  const valid=r=>menuFilter==='all'||r.gear===menuFilter||menuFilter==='active'&&s.menu.includes(r.id)||menuFilter==='available'&&!s.learned.includes(r.id)&&level()>=r.level&&equipped(r.gear);
- const list=recipes.filter(valid);
- return featureDish()+'<div class="filters dishFilters">'+Object.entries(filters).map(([k,v])=>'<button data-act="filter:'+k+'" aria-pressed="'+(k===menuFilter)+'">'+v+'</button>').join('')+'</div>'+
+ const list=recipes.filter(r=>(r.level<=level()||s.learned.includes(r.id))&&valid(r));
+ return featureDish()+'<div class="filters dishFilters">'+Object.entries(filters).filter(([k])=>!gear[k]||gear[k][3]<=level()).map(([k,v])=>'<button data-act="filter:'+k+'" aria-pressed="'+(k===menuFilter)+'">'+v+'</button>').join('')+'</div>'+
  (!list.length?intro('Немає доступних рецептів','Відкрий нову техніку або перейди на наступний рівень.')+link('Розвиток','grow'):'')+
  '<div class="cookbook">'+list.sort((a,b)=>Number(s.learned.includes(b.id))-Number(s.learned.includes(a.id))).map(r=>{
   const have=s.learned.includes(r.id),on=s.menu.includes(r.id),equip=equipped(r.gear),ready=level()>=r.level,featured=r.id===specialId();
@@ -50,7 +50,7 @@ function calendarPage(){
 }
 function festival(g){
  const day=eventId();
- if(!day)return;
+ if(!day||level()<4)return;
  const palette=day===11?['#5ba2c6','#ffffff','#bddcf7']:day===7?['#ffd571','#d6381a','#e88a35']:day===8||day===12?['#ffbc53','#8db447','#ea8e95']:['#ffbe49','#ea593a','#2e987f','#f7e4c1'];
  const h=depth();
  const garland=group(g,0,0,h+.042);
