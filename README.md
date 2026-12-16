@@ -1,6 +1,6 @@
 # Edvault Games
 
-[Відкрити каталог](https://vadympavlina.github.io/edvault-games/)
+[Відкрити каталог](https://games.edvault.online/)
 
 ![Edvault Games](assets/og/games.png)
 
