@@ -24,6 +24,7 @@ const cross={...game,board:Array(64).fill(0),hand:[item('1'),item('11'),item('11
 for(let i=0;i<8;i++)if(i!==3)cross.board[3*8+i]=cross.board[i*8+3]=1;
 const double=G.play(cross,0,3,3);
 assert.equal(double.view.removed.length,15);
+assert.deepEqual(double.view.clears,[{first:24,step:1},{first:3,step:8}]);
 assert.equal(double.next.lines,2);
 assert.equal(double.gain,181);
 assert.equal(double.clean,true);
@@ -39,10 +40,45 @@ for(const bad of [null,{}, {...game,board:[]},{...game,score:-1},{...game,hand:[
  {...game,hand:[{id:-1,color:1},null,null]},{...game,board:Array(64).fill(8)}]){
  assert.equal(G.valid(bad,'classic'),false)
 }
-for(let seed=20261201;seed<=20261231;seed++){
+// Напівзаповнені поля та вузькі місця. Окрема перевірка кожної нової трійки.
+function checkDeal(s){
+ const pieces=s.hand.map(item=>G.pieces[item.id]);
+ assert.equal(new Set(s.hand.map(v=>v.color)).size,3);
+ assert.ok(s.hand.every(item=>G.canUse(s.board,item)));
+ assert.ok(pieces.some(p=>p.compact));
+ assert.ok(pieces.filter(p=>p.tricky).length<=1);
+ assert.deepEqual([...s.lastShapes].sort(),s.hand.map(v=>v.id).sort())
+}
+const seen=new Set();
+for(let seed=0;seed<96;seed++){
+ let s=G.create('classic',seed);
+ for(let i=0;i<18;i++){
+  if(i%3===0){
+   checkDeal(s);
+   s.lastShapes.forEach(id=>seen.add(id))
+  }
+  const m=G.hint(s);
+  assert.ok(m);
+  s=G.play(s,m.slot,m.x,m.y).next
+ }
+}
+assert.equal(seen.size,G.pieces.length);
+// У старій партії відсутні відомості про склад попередньої трійки.
+const saved={...game,hand:[item('1'),null,null]};
+delete saved.lastShapes;
+assert.equal(G.valid(saved,'classic'),true);
+checkDeal(G.play(saved,0,2,0).next);
+assert.equal(G.valid({...game,lastShapes:['1',0,-7]},'classic'),false);
+const dense={...saved,board:Array.from({length:64},(_,i)=>(i%8+Math.floor(i/8))%4===0?0:1)};
+const full=G.play(dense,0,0,0).next;
+checkDeal(full);
+assert.ok(full.hand.some(v=>v.id===0));
+for(let i=0;i<365;i++){
+ const seed=Number(new Date(Date.UTC(2027,0,i+1)).toISOString().slice(0,10).replaceAll('-',''));
  let s=G.create('daily',seed);
  assert.deepEqual(s,G.create('daily',seed));
  while(G.status(s)==='playing'){
+  if(s.moves%3===0)checkDeal(s);
   const m=G.hint(s);
   const {next,fresh}=G.play(s,m.slot,m.x,m.y);
   assert.equal(next.moves,s.moves+1);
@@ -53,4 +89,4 @@ for(let seed=20261201;seed<=20261231;seed++){
  }
  assert.equal(G.status(s),'won','seed '+seed)
 }
-console.log('Blockomania OK · '+G.pieces.length+' shapes, scores, combos, outcomes, saves, 31 daily puzzles');
+console.log('Blockomania OK · '+G.pieces.length+' shapes, scores, combos, outcomes, saves, 365 daily puzzles');

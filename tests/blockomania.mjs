@@ -32,6 +32,28 @@ try{
   assert.ok(await p.evaluate(()=>['heart','recent'].every(k=>JSON.parse(localStorage.getItem('edvault-games-'+k))[0]===3)));
   assert.equal(await p.locator('.cell').count(),64);
   const start=await get();
+  const fixture=()=>p.evaluate(start=>{
+   stop();session().game=structuredClone(start);paint()
+  },start);
+  async function noRollback(){
+   const current=await get();
+   assert.equal(await p.locator('[data-act=undo]').count(),0);
+   assert.doesNotMatch(await p.locator('body').innerText(),/скасув|поверни останню/i);
+   for(const key of ['Control+z','Meta+z'])await p.keyboard.press(key);
+   assert.deepEqual(await get(),current)
+  }
+  // Імітація збереження попередньої версії. Партія та рекорд залишаються.
+  await p.evaluate(()=>{
+   const old=JSON.parse(localStorage.getItem(key));
+   const classic=old.sessions.classic;
+   classic.history=[classic.game];delete classic.game.lastShapes;classic.best=17;
+   localStorage.setItem(key,JSON.stringify(old))
+  });
+  await p.reload();
+  assert.equal(await p.evaluate(()=>session().best),17);
+  assert.equal(await p.evaluate(()=>Object.hasOwn(JSON.parse(localStorage.getItem(key)).sessions.classic,'history')),false);
+  assert.deepEqual((await get()).board,start.board);
+  await fixture();
   assert.equal(start.moves,0);
   await shot('Game');
   const client=await p.context().newCDPSession(p);
@@ -58,28 +80,42 @@ try{
   assert.equal((await get()).score,23);
   await p.reload();
   assert.equal((await get()).lines,1);
-  await act('undo');
-  assert.deepEqual(await get(),start);
+  assert.equal(await p.locator('#lines').textContent(),'1');
+  await noRollback();
+  await fixture();
   await dragBar(.1,1.5,0);
   assert.equal((await get()).moves,0);
   await dragBar(7.9,3.5,0);
   assert.equal((await get()).score,3);
-  await act('undo');
+  await fixture();
   await act('hint');
   assert.equal(await p.locator('.recommended').count(),3);
   await click('[data-index="35"]');
   assert.equal((await get()).score,23);
-  await act('undo');
+  await fixture();
   await click('[data-slot="0"]');
   await click('[data-index="36"]');
   assert.equal((await get()).lines,1);
-  await p.keyboard.press('Control+z');
-  assert.deepEqual(await get(),start);
+  await noRollback();
+  await fixture();
   await p.keyboard.press('2');await p.keyboard.press('ArrowDown');await p.keyboard.press('Escape');
   assert.equal(await p.locator('.chosen').count(),0);
   await p.keyboard.press('h');await p.keyboard.press('Enter');
   assert.equal((await get()).score,23);
   await act('restart');await click('dialog [data-act=close].close');
+  await p.evaluate(()=>{
+   stop();const s=state();s.streak=1;s.hand[0]={id:0,color:2};
+   for(let i=0;i<8;i++)if(i!==3)s.board[3*8+i]=s.board[i*8+3]=2;
+   s.board[27]=0;paint();select(0);previewAt(3,3)
+  });
+  assert.equal(await p.locator('.ready').count(),15);
+  await click('[data-index="27"]');
+  assert.equal(await p.locator('.beam').count(),2);
+  assert.match(await p.locator('#praise').innerText(),/Комбо ×2/);
+  await p.waitForSelector('#praise[hidden]',{state:'attached'});
+  await p.waitForSelector('.beam',{state:'detached'});
+  await fixture();
+  await p.keyboard.press('h');await p.keyboard.press('Enter');
   await act('theme');await act('set-lagoon');await act('sound');
   await act('mode');await act('choose-daily');
   const daily=await get();
@@ -92,6 +128,7 @@ try{
   await act('help');await click('dialog .gold');
   await p.emulateMedia({reducedMotion:'reduce'});
   await act('hint');await click('.recommended>>nth=0');
+  assert.equal(await p.locator('#sparks > *').count(),0);
   assert.equal((await get()).moves,1);
   await act('restart');await click('dialog [data-act=reset]');
   assert.deepEqual(await get(),daily);
@@ -100,8 +137,11 @@ try{
    session().game={...state(),moves:G.LIMIT-1,lines:0};
    select(h.slot);previewAt(h.x,h.y);commit()
   });
-  await click('dialog [data-act=undo]');
-  assert.equal((await get()).moves,24);
+  await p.waitForSelector('dialog[open]');
+  assert.match(await p.locator('#heading').textContent(),/Ходи закінчились/);
+  assert.equal((await get()).moves,25);
+  await noRollback();
+  await click('dialog [data-act=reset]');
   await p.evaluate(()=>{
    session().game=G.create('daily',20261216);
    for(let i=0;i<G.LIMIT&&G.status(state())==='playing';i++){
@@ -125,13 +165,15 @@ try{
   await click('[data-slot="0"]');await click('[data-index="0"]');
   await p.waitForSelector('dialog[open]');
   assert.match(await p.locator('#heading').textContent(),/вільного ходу/);
-  await click('dialog [data-act=undo]');
-  assert.equal((await get()).score,23);
-  await act('restart');await click('dialog [data-act=reset]');
+  await noRollback();
+  await p.reload();await p.waitForSelector('dialog[open]');
+  assert.match(await p.locator('#heading').textContent(),/вільного ходу/);
+  await noRollback();
+  await click('dialog [data-act=reset]');
   assert.equal((await get()).moves,0);
-  assert.equal(await p.evaluate(()=>session().best),27);
+  assert.equal(await p.evaluate(()=>session().best),184);
   await p.close();
-  console.log(label,'OK · catalog, drag, tap, keys, hints, undo, storage, modes, themes, results')
+  console.log(label,'OK · catalog, drag, tap, keys, hints, final moves, storage, modes, themes, results')
  }
  assert.deepEqual(errors,[])
 }finally{await browser.close()}

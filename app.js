@@ -42,7 +42,7 @@ const games = [{
  badge:'У музеї',keywords:'ніч музей орбіта камера аномалії аномалія уважність відмінності детектив пошук загадки містика нічна зміна night shift',
  desc:'У музеї «Орбіта» оживають експонати. Перевіряй п’ять камер, знаходь аномалії та протримайся до світанку.'
 },{
- title:'Блокоманія',cat:'brain',url:'blockomania/',cover:'blockomania/card.webp',banner:'blockomania/banner.webp',
+ title:'Блокоманія',cat:'brain',url:'blockomania/',cover:'blockomania/card.webp?v=2',banner:'blockomania/banner.webp?v=2',
  badge:'Нова гра',keywords:'блоки фігури космос робот рядки лінії комбо головоломка пазл кубики логіка blockomania',
  desc:'Складай фігури на полі 8×8 й очищуй лінії. Збирай комбо, бий власний рекорд або пройди виклик дня за 25 ходів.'
 }];

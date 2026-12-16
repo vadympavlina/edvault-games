@@ -7,7 +7,7 @@ const paths={
  sound:'M11 4 6 9H3v6h3l5 5zM15 9q3 3 0 6m3-9q6 6 0 12',
  mute:'M11 4 6 9H3v6h3l5 5zM16 10l5 5m0-5-5 5',
  full:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',exit:'M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3',
- undo:'M10 5 3 11l7 6M4 11h9q8 0 8 9',bulb:'M9 21h6M9 17c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9ZM12 17v-5l3-3m-3 3L9 9',
+ bulb:'M9 21h6M9 17c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9ZM12 17v-5l3-3m-3 3L9 9',
  reset:'M4 10a8 8 0 1 1 1.4 7M4 4v6h6',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
  down:'m6 9 6 6 6-6',close:'M6 6l12 12M6 18 18 6',check:'m4 12 5 5L20 6',
  day:'M7 2v4m10-4v4M3 9h18M4 4h16q1 0 1 1v15q0 1-1 1H4q-1 0-1-1V5q0-1 1-1ZM9 15l2 2 4-5'
@@ -23,7 +23,7 @@ const themeNames={space:'Космос',lagoon:'Лагуна',berry:'Сутінк
 const color=['порожньо','бірюзовий','жовтий','рожевий','зелений','синій','фіолетовий','помаранчевий'];
 const key='edvault-blockomania-1',sessions={};
 let mode='classic',theme='space',sound=true,storageOK=true,audio;
-let cursor=null,selected=-1,drag=null,preview=null,hinted=false,locked=false,kind='',endTimer=0,noteTimer=0;
+let cursor=null,selected=-1,drag=null,preview=null,hinted=false,locked=false,kind='',endTimer=0,fxTimer=0,noteTimer=0;
 const day=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
 const session=()=>sessions[mode],state=()=>session().game;
 function read(){
@@ -35,8 +35,7 @@ function read(){
   for(const id of ['classic','daily']){
    const p=data.sessions?.[id];
    if(!p||!G.valid(p.game,id))continue;
-   sessions[id]={game:p.game,date:p.date,best:Number.isSafeInteger(p.best)?Math.max(p.best,p.game.score):p.game.score,
-    history:Array.isArray(p.history)?p.history.filter(h=>G.valid(h,id)).slice(-30):[]}
+   sessions[id]={game:p.game,date:p.date,best:Number.isSafeInteger(p.best)?Math.max(p.best,p.game.score):p.game.score}
   }
  }catch{storageOK=false}
 }
@@ -45,7 +44,7 @@ function save(){
 }
 function fresh(tutorial=false){
  const seed=mode==='daily'?day():Math.floor(Math.random()*4294967296);
- sessions[mode]={game:G.create(mode,seed,tutorial),date:day(),best:session()?.best||0,history:[]}
+ sessions[mode]={game:G.create(mode,seed,tutorial),date:day(),best:session()?.best||0}
 }
 function syncDay(){
  if(mode!=='daily'||session().date===day())return false;
@@ -65,7 +64,7 @@ function tone(notes){
   })
  }catch{}
 }
-const gem=c=>'<span class="gem" data-c="'+c+'"></span>';
+const gem=c=>'<span class="gem" data-c="'+c+'"><span class="gloss"></span></span>';
 function piece(item){
  const p=G.pieces[item.id],f=Math.min(.078,.253/p.w,.187/p.h);
  return '<span class="piece" style="--w:'+p.w+';--fraction:'+f+'">'+p.tiles.map(([x,y])=>
@@ -117,13 +116,14 @@ function paint(){
  });
  $('mode').innerHTML=icon(mode==='daily'?'day':'grid')+title(mode)+icon('down');
  $('daily').hidden=mode!=='daily';
- if(mode==='daily')$('daily').textContent='Лінії '+s.lines+'/'+G.GOAL+' · Залишилося ходів '+(G.LIMIT-s.moves);
- act('undo').disabled=!session().history.length;
+ $('lines').textContent=s.lines+(mode==='daily'?'/'+G.GOAL:'');
+ if(mode==='daily')$('daily').textContent='Залишилося ходів '+(G.LIMIT-s.moves);
  act('hint').disabled=G.status(s)!=='playing';
  guide()
 }
 function unpreview(){
  if(!preview)return;
+ $('frame').classList.remove('charged');
  for(const i of preview.dirty)paintCell(i,state().board[i]);
  board.removeAttribute('aria-activedescendant');preview=null
 }
@@ -141,7 +141,7 @@ function cancel(){
  guide()
 }
 function stop(){
- clearTimeout(endTimer);locked=false;cancel();
+ clearTimeout(endTimer);clearTimeout(fxTimer);locked=false;cancel();
  $('sparks').replaceChildren();$('praise').hidden=true
 }
 function choose(id){
@@ -151,13 +151,8 @@ function choose(id){
  controls();save();paint();outcome()
 }
 function reset(){
- stop();fresh();save();paint();tone([392,523])
+ stop();fresh();save();paint();dealIn();tone([392,523])
 }
-function undo(){
- if(syncDay()||!session().history.length)return;
- stop();session().game=session().history.pop();save();paint();tone([440,330])
-}
-
 // Під час наведення змінюються тільки клітинки попереднього перегляду.
 function previewAt(x,y){
  if(selected<0)return;
@@ -167,6 +162,7 @@ function previewAt(x,y){
  const view=G.project(s.board,item,x,y);
  if(view){
   for(const i of view.added){paintCell(i,item.color);cells[i].classList.add('preview');dirty.add(i)}
+  if(view.lines)$('frame').classList.add('charged');
   for(const i of view.removed){cells[i].classList.add('ready');dirty.add(i)}
   if(hinted)for(const i of view.added)cells[i].classList.add('recommended')
  }else{
@@ -191,56 +187,108 @@ function hint(){
  const move=state().tutorial&&state().moves===0?{slot:0,x:3,y:4}:G.hint(state());if(!move||!select(move.slot))return;
  hinted=true;cursor=move;previewAt(move.x,move.y);guide();tone([659,784])
 }
-function animate(el,items,duration){
+function animate(el,frames,duration,delay=0){
  if(!el?.animate||motion.matches)return;
- return el.animate(items,{duration,easing:'ease-out'})
+ return el.animate(frames,{duration,delay,easing:'ease-out',fill:'backwards'})
 }
-function celebrate(result){
- const {view,gain,next,clean,fresh}=result;
- const clearing=view.removed.length>0;
- tone(clearing?[523,659,784,...(next.streak>1||view.lines>1?[1047]:[])]:[294+20*view.added.length]);
- if(motion.matches)return;
- for(const i of view.added)if(next.board[i])animate(cells[i].firstChild,[{transform:'scale(.79)'},{transform:'scale(1.1)'},{transform:'none'}],210);
- if(fresh)for(const el of slots)animate(el.firstElementChild?.nextElementSibling,[{opacity:0,transform:'scale(.5) translateY(20%)'},{opacity:1,transform:'scale(1.06)'},{transform:'none'}],240);
- animate($('score'),[{transform:'scale(.94)'},{transform:'scale(1.16)',color:'#ffde60'},{transform:'none'}],250);
- if(!clearing)return;
- const layer=$('sparks');layer.replaceChildren();
- const banner=$('praise');
- banner.textContent=(clean?'Чисте поле! ':view.lines>1?'Лінії ×'+view.lines+' ':'')+(next.streak>1?'Комбо ×'+next.streak+' ':'')+'+'+gain;
- banner.hidden=false;
- const pop=animate(banner,[{opacity:0,scale:'.62',translate:'0 14px'},{opacity:1,scale:'1.13',offset:.24},{opacity:1,scale:'1',offset:.67},{opacity:0,translate:'0 -32px'}],840);
- if(pop)pop.onfinish=()=>{if(!banner.getAnimations().length)banner.hidden=true};
- else banner.hidden=true;
- animate($('bot'),[{transform:'translateY(0)'},{transform:'translateY(-19%) rotate(-8deg)'},{transform:'translateY(2%)'},{transform:'translateY(0)'}],460);
- for(const [k,i] of view.removed.entries()){
-  const burst=document.createElement('div');
-  burst.className='burst';burst.style.left=i%8*12.5+'%';burst.style.top=Math.floor(i/8)*12.5+'%';
-  burst.style.setProperty('--delay',Math.min(k*15,150)+'ms');
+function dealIn(){
+ slots.forEach((el,i)=>animate(el.querySelector('.piece'),[
+  {opacity:0,transform:'translateY(35%) scale(.48) rotate(-9deg)'},
+  {opacity:1,transform:'translateY(-7%) scale(1.07) rotate(2deg)',offset:.56},
+  {transform:'translateY(2%) scale(.96)',offset:.81},
+  {transform:'none'}
+ ],330,55*i))
+}
+function land(view,next){
+ for(const [n,i] of view.added.entries()){
+  if(!next.board[i])continue;
+  const tile=cells[i].firstChild;
+  animate(tile,[
+   {transform:'translateY(-14%) scale(1.06)'},
+   {transform:'translateY(5%) scale(1.06,.88)',offset:.36},
+   {transform:'translateY(-4%) scale(.97,1.05)',offset:.68},
+   {transform:'none'}
+  ],280,n*12);
+  animate(tile.querySelector('.gloss'),[{transform:'rotate(-7deg)'},{transform:'translateX(26%) scale(1.28)',offset:.42},{transform:'rotate(-7deg)'}],360,n*18)
+ }
+}
+// Промені й хвиля розходяться від щойно поставленої фігури вздовж заповнених ліній.
+function clearLines(view){
+ const layer=$('sparks'),fx=document.createDocumentFragment();
+ const origins=view.added.map(i=>[i%8,Math.floor(i/8)]);
+ const center=axis=>origins.reduce((sum,point)=>sum+point[axis]+.5,0)/origins.length;
+ for(const {first,step} of view.clears){
+  const beam=document.createElement('div'),row=step===1;
+  beam.className='beam '+(row?'row':'col');
+  beam.style[row?'top':'left']=(row?first/8:first)*12.5+'%';
+  beam.style.setProperty('--origin',center(row?0:1)*12.5+'%');
+  beam.dataset.c=view.filled[view.added[0]];
+  fx.append(beam)
+ }
+ const count=Math.min(6,Math.ceil(48/view.removed.length));
+ for(const i of view.removed){
+  const burst=document.createElement('div'),x=i%8,y=Math.floor(i/8);
+  const steps=Math.min(...origins.map(([a,b])=>Math.abs(a-x)+Math.abs(b-y)));
+  burst.className='burst';burst.style.left=x*12.5+'%';burst.style.top=y*12.5+'%';
+  burst.style.setProperty('--delay',steps*28+'ms');
   burst.dataset.c=view.filled[i];burst.innerHTML=gem(view.filled[i]);
-  const count=Math.min(5,Math.ceil(42/view.removed.length));
   for(let j=0;j<count;j++){
-   const star=document.createElement('b'),a=(j/count+i*.31)*2*Math.PI,d=.8+Math.random()*.86;
+   const star=document.createElement('b'),a=(j/count+i*.31)*2*Math.PI,d=.75+Math.random()*.85;
    star.className=j%2?'shard':'flash';
-   star.style.setProperty('--x',Math.cos(a)*d*100+'%');star.style.setProperty('--y',Math.sin(a)*d*100+'%');
+   star.style.setProperty('--x',Math.cos(a)*d*100+'%');star.style.setProperty('--y',(Math.sin(a)*d-.3)*100+'%');
    burst.append(star)
   }
-  layer.append(burst);setTimeout(()=>burst.remove(),850)
+  fx.append(burst)
  }
+ layer.replaceChildren(fx);
+ clearTimeout(fxTimer);
+ fxTimer=setTimeout(()=>layer.replaceChildren(),960)
+}
+function reward({view,gain,clean,next}){
+ const banner=$('praise');
+ const title=clean?'Чисте поле!':next.streak>1?'Комбо ×'+next.streak:view.lines>1?'Лінії ×'+view.lines:'';
+ banner.innerHTML=(title?'<small>'+title+'</small>':'')+'+'+gain;
+ banner.style.top=view.added[0]<32?'65%':'35%';
+ for(const animation of banner.getAnimations())animation.cancel();
+ banner.hidden=false;
+ const pop=animate(banner,[
+  {opacity:0,scale:'.45',translate:'0 14px'},
+  {opacity:1,scale:'1.15',translate:'0 -3px',offset:.22},
+  {scale:'.97',offset:.36},{opacity:1,scale:'1',offset:.69},
+  {opacity:0,translate:'0 -28px'}
+ ],830);
+ if(pop)pop.onfinish=()=>{banner.hidden=true};
+ else banner.hidden=true
+}
+function celebrate(result){
+ const {view,next,fresh}=result;
+ tone(view.lines?[523,659,784,...(next.streak>1||view.lines>1?[1047]:[])]:[294+20*view.added.length]);
+ if(motion.matches)return;
+ land(view,next);
+ if(fresh)dealIn();
+ animate($('score'),[{transform:'scale(.94)'},{transform:'scale(1.16)',color:'#ffde60'},{transform:'none'}],250);
+ if(!view.lines)return;
+ clearLines(view);reward(result);
+ animate($('lines'),[{transform:'scale(.92)'},{transform:'scale(1.28)',color:'#ffde60'},{transform:'none'}],360,110);
+ animate($('bot'),[{transform:'translateY(0)'},{transform:'translateY(-19%) rotate(-8deg)'},{transform:'translateY(2%)'},{transform:'translateY(0)'}],460)
 }
 function commit(){
  if(!preview?.view||selected<0||locked||dialog.open||syncDay())return false;
  const r=G.play(state(),selected,preview.x,preview.y);if(!r)return false;
  cancel();
  const p=session();
- p.history.push(p.game);if(p.history.length>30)p.history.shift();
  p.game=r.next;p.best=Math.max(p.best,r.next.score);
  save();paint();celebrate(r);
  const summary='+'+r.gain+' · Рахунок '+r.next.score;
  $('spoken').textContent=summary;
- if(r.view.lines)note((r.clean?'Чисте поле! ':'')+'Лінії ×'+r.view.lines+(r.next.streak>1?' · Комбо ×'+r.next.streak:'')+' · +'+r.gain,2050);
+ if(r.view.lines){
+  const n=r.view.lines;
+  const label=r.clean?'Чисте поле!':n+(n===1?' лінія':n<5?' лінії':' ліній');
+  note(label+(r.next.streak>1?' · Комбо ×'+r.next.streak:'')+' · +'+r.gain,2050)
+ }
  else if(r.fresh)note('Нова трійка фігур!',1500);
  if(G.status(state())!=='playing'){
-  locked=true;endTimer=setTimeout(()=>{locked=false;outcome()},motion.matches?0:r.view.lines?850:260)
+  locked=true;endTimer=setTimeout(()=>{locked=false;outcome()},motion.matches?0:r.view.lines?960:280)
  }
  return true
 }
@@ -265,7 +313,8 @@ function track(e){
  const ghost=$('ghost');
  if(!d.moved){
   d.moved=true;d.el.classList.add('dragging');
-  ghost.innerHTML=piece(state().hand[d.slot]);ghost.style.setProperty('--unit',unit+'px');ghost.className='show'
+  ghost.innerHTML=piece(state().hand[d.slot]);ghost.style.setProperty('--unit',unit+'px');ghost.className='show';
+  animate(ghost.firstChild,[{transform:'scale(.75)'},{transform:'scale(1.04)'},{transform:'none'}],135)
  }
  // На сенсорному екрані нижній край фігури залишається над пальцем.
  const px=e.clientX-p.w*unit/2,py=e.clientY-(d.touch?p.h*unit+Math.min(25,unit*.48):p.h*unit/2);
@@ -319,7 +368,6 @@ function keyboardSelect(slot){
 }
 document.addEventListener('keydown',e=>{
  if(dialog.open||e.altKey||drag)return;
- if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'&&!e.shiftKey){e.preventDefault();if(!e.repeat)undo();return}
  if(e.ctrlKey||e.metaKey||locked)return;
  if(e.key==='Escape')return cancel();
  if(e.code==='KeyH')return hint();
@@ -350,18 +398,18 @@ function outcome(){
  const text=won?'Виклик виконано!':status==='limit'?'Ходи закінчились':'Немає вільного ходу';
  const s=state();
  popup('result',text,'<img alt="" class="robot" src="robot.svg"><div class="results"><div>Рахунок<b>'+s.score+'</b></div><div>Лінії<b>'+s.lines+'</b></div><div>Ходи<b>'+s.moves+'</b></div></div><p>'+
-  (won?'Усі потрібні лінії зібрано! Завтра чекатиме новий виклик.':session().history.length?'Поверни останню фігуру й спробуй інше місце.':'Спробуй знову, попереду нові фігури.')+'</p>'+
-  (!won&&session().history.length?button('undo',icon('undo')+'Скасувати хід','gold'):'')+
-  button('reset',mode==='daily'?'Зіграти ще раз':'Нова гра',won?'gold':'')+button('mode','Інший режим'))
+  (won?'Усі потрібні лінії зібрано! Завтра чекатиме новий виклик.':
+   status==='limit'?'Спробуй ще раз на цьому полі. Шукай місця, де можна зібрати дві лінії за хід.':
+   'У новій партії спробуй спочатку розміщувати найбільші фігури.')+'</p>'+
+  button('reset',mode==='daily'?'Зіграти ще раз':'Нова гра','gold')+button('mode','Інший режим'))
 }
 function action(k){
  if(k==='sound'){sound=!sound;controls();tone([440,659]);save();return}
  if(k==='full'){
   (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>note('Повний екран недоступний.'));return
  }
- if(locked&&k!=='undo')return;
+ if(locked)return;
  if(k==='close'){closePopup();outcome();return}
- if(k==='undo'){closePopup();undo();return}
  if(syncDay())return;
  if(k==='hint')return hint();
  if(k==='reset'||(k==='restart'&&!state().moves)){closePopup();reset();return}
@@ -371,10 +419,10 @@ function action(k){
  if(k==='help'){
   popup(k,'Як грати','<div class="example" aria-hidden="true">'+[1,1,3,3,2,2,2,2].map(c=>'<span class="block">'+gem(c)+'</span>').join('')+'</div>'+
   '<p>Перетягни фігуру знизу на вільні клітинки. Можна також вибрати фігуру й торкнутися місця на полі.</p>'+
-  '<p>Заповни рядок або стовпчик будь-якими кольорами. Постав усі три фігури, щоб отримати новий набір.</p>'+
+  '<p>Заповни рядок або стовпчик будь-якими кольорами. Вибирай місце уважно. Після ходу пересунути фігуру вже не можна. Використай усі три, щоб отримати новий набір.</p>'+
   '<p>Кожен блок дає 1 очко, одна лінія — 20, дві одночасно — 80. Збирай лінії кілька ходів поспіль, щоб підняти множник до ×5. Чисте поле дає ще 100 очок.</p>'+
   '<p>'+(mode==='daily'?'Збери '+G.GOAL+' ліній за '+G.LIMIT+' ходів.':'Грай, доки хоч одна фігура вміщується на полі.')+'</p>'+
-  '<p class="keys">1–3 вибирають фігуру, стрілки рухають, Enter ставить, H підказує, Ctrl або ⌘ з Z скасовує.</p>'+
+  '<p class="keys">1–3 вибирають фігуру, стрілки рухають, Enter ставить, H показує підказку.</p>'+
   (!storageOK?'<p>Сховище недоступне. Партія залишиться до закриття сторінки.</p>':'')+button('close','Зрозуміло','gold'))
  }
  if(k==='mode'){
