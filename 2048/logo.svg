@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 151">
+<defs>
+ <linearGradient id="face" x2="0" y2="1">
+ <stop stop-color="#fffcea"/><stop offset=".44" stop-color="#fff2a8"/><stop offset="1" stop-color="#ffbd43"/>
+ </linearGradient>
+ <g id="digits" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M17 45C14 31 33 15 58 15C85 15 99 31 99 52C99 77 76 83 57 96H86Q98 96 98 110Q98 124 84 124H31C19 124 13 118 13 107C13 82 47 70 59 59C69 50 62 41 55 41C44 41 43 57 29 57Q19 57 17 45Z"/>
+ <path fill-rule="evenodd" d="M153 13C187 13 202 34 202 69C202 104 187 126 153 126C121 126 105 104 105 69C105 35 120 13 153 13ZM153 41C141 41 135 50 135 69C135 87 141 98 153 98C166 98 172 87 172 69C172 50 166 41 153 41Z"/>
+ <path d="M253 111V99H219Q205 99 205 84Q205 77 211 67L235 24C245 6 272 16 262 35L242 72H253V60C253 44 285 43 285 60V72Q298 72 298 85Q298 99 285 99V111C285 130 253 130 253 111Z"/>
+ <path fill-rule="evenodd" d="M342 13C370 13 385 26 385 45Q385 59 374 67Q388 74 388 92C388 113 371 126 342 126C313 126 296 113 296 92Q296 75 310 67Q299 59 299 45C299 26 315 13 342 13ZM342 36A10 10 0 1 0 342 56A10 10 0 1 0 342 36ZM342 78A12 11 0 1 0 342 100A12 11 0 1 0 342 78Z"/>
+ </g>
+</defs>
+<use href="#digits" fill="#3d194b" stroke="#341c50" stroke-width="15" y="11"/>
+<use href="#digits" fill="#f07734" stroke="#ff852c" stroke-width="6" y="7"/>
+<use href="#digits" fill="url(#face)" stroke="#fff2b8" stroke-width="3"/>
+<path d="M25 41Q31 24 53 23M119 45Q126 22 151 21M237 36L243 25M311 41Q316 22 341 22" stroke="#fff" opacity=".86" fill="none" stroke-linecap="round" stroke-width="6"/>
+<g fill="#ffd761" transform="translate(153 69) rotate(-13)">
+<path d="M-11 6Q-10 3 -5 -1Q0 -7 5 -1L10 5Q14 14 5 12Q0 10 -5 12Q-13 14 -11 6"/>
+<ellipse cx="-11" cy="-4" rx="3.2" ry="4.6"/><ellipse cx="-4" cy="-10" rx="3.2" ry="4.3"/><ellipse cx="4" cy="-10" rx="3.2" ry="4.3"/><ellipse cx="11" cy="-4" rx="3.2" ry="4.6"/>
+</g>
+</svg>

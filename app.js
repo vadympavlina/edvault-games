@@ -31,10 +31,15 @@ const categories = {all:'Усі ігри', pair:'На двох', race:'Пере�
 const normalize=text=>text.toLowerCase().replace(/[’ʼ']/g,'');
 const games = [{
  title:'Базилік',cat:'sim',url:'basil/',cover:'basil/cover.webp',banner:'basil/banner.webp',
- badge:'Нова гра',keywords:'бістро ресторан кухня кафе їжа дизайн меблі basil',
+ badge:'Симулятор',keywords:'бістро ресторан кухня кафе їжа дизайн меблі basil',
  desc:'Облаштуй затишне бістро, готуй для гостей і збирай команду. Від першого столика до власного ресторану.'
+},{
+ title:'Котомісто 2048',cat:'brain',url:'2048/',cover:'2048/cover.png',banner:'2048/banner.png',
+ badge:'Нова гра',keywords:'2048 котики коти числа пазл головоломка плитки логіка',
+ desc:'Об’єднуй котиків з однаковими числами, збери 2048 і відкрий усю колекцію. Щодня на тебе чекає нове поле.'
 }];
-const featured = games.filter(g=>g.banner&&g.url);
+// Порядок у games визначає збережені ідентифікатори в обраному й історії.
+const featured = games.filter(g=>g.banner&&g.url).reverse();
 const playable = games.filter(g=>g.url);
 games.forEach((g,id)=>{
  g.id=id;

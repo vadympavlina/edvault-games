@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a1745">
+<title>Котомісто 2048 · Edvault Games</title>
+<meta name="description" content="Об’єднуй однакових котиків, збирай колекцію й дістанься 2048. Грай у своєму темпі або спробуй виклик дня.">
+<link rel="canonical" href="https://games.edvault.online/2048/">
+<link rel="icon" href="cat.svg">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="uk_UA">
+<meta property="og:site_name" content="Edvault Games">
+<meta property="og:title" content="Котомісто 2048 · Edvault Games">
+<meta property="og:description" content="З’єднуй пари, відкривай котиків і збери 2048 над вечірнім містом.">
+<meta property="og:url" content="https://games.edvault.online/2048/">
+<meta property="og:image" content="https://games.edvault.online/2048/cover.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Котомісто 2048. Котики над дахами нічного міста.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="game.css">
+<script defer src="engine.js"></script>
+<script defer src="cats.js"></script>
+<script defer src="skyline.js"></script>
+<script defer src="game.js"></script>
+</head>
+<body>
+<div id="landscape" aria-hidden="true"></div>
+<header>
+ <a class="brand" href="../" aria-label="До каталогу Edvault Games"><span data-icon="back"></span><img src="../assets/logo.svg" alt=""><span>Edvault <b>Games</b></span></a>
+ <nav aria-label="Налаштування гри">
+  <button class="round" data-action="help" data-icon="help" aria-label="Як грати" title="Як грати"></button>
+  <button class="round" id="audio" data-action="audio"></button>
+  <button class="round" id="expand" data-action="expand"></button>
+ </nav>
+</header>
+<main>
+ <div class="intro">
+  <h1 aria-label="Котомісто 2048"><img src="logo.svg" alt="2048"><span>Котомісто</span></h1>
+  <div class="metrics">
+   <div><span id="star"></span><div>Рахунок<strong id="score">0</strong></div></div>
+   <div><span id="cup"></span><div>Рекорд<strong id="best">0</strong></div></div>
+  </div>
+  <div class="buttons">
+   <button id="mode" class="press" data-action="mode" aria-label="Вибрати режим"></button>
+   <button class="press gold" data-action="restart"><span data-icon="retry"></span>Нова гра</button>
+  </div>
+  <div class="guide"><div id="arrows" aria-label="Напрямок ходу"></div><span id="instruct">Керуй стрілками або свайпом</span></div>
+ </div>
+ <section class="station" aria-label="Ігрове поле">
+  <button id="buddy" data-action="album" aria-label="Змінити котика" title="Вибрати котика"></button>
+  <div id="daily" hidden></div>
+  <div id="board" role="group" tabindex="0" aria-label="Поле 2048. Зсувай котиків стрілками або свайпом">
+   <div id="cells"></div>
+   <div id="tiles"></div>
+   <div id="sparks" aria-hidden="true"></div>
+   <div id="banner" role="status" hidden></div>
+  </div>
+  <div class="bar">
+   <button class="press" id="undo" data-action="undo" title="Скасувати хід (Ctrl або Cmd + Z)"><span data-icon="undo"></span>Скасувати</button>
+   <button class="press" id="hint" data-action="hint"><span data-icon="hint"></span>Підказка</button>
+   <button class="press" id="album" data-action="album" aria-label="Колекція котиків"><span data-icon="paw"></span><span id="count"></span></button>
+  </div>
+ </section>
+</main>
+<dialog id="modal" aria-labelledby="heading"></dialog>
+<div class="sr" id="spoken" aria-live="polite"></div>
+</body>
+</html>
