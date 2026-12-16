@@ -22,9 +22,9 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://games.edvault.online/blockomania/cover.png?v=2">
 <link rel="preload" href="sky.webp" as="image">
-<link rel="stylesheet" href="blocks.css?v=2">
+<link rel="stylesheet" href="blocks.css?v=3">
 <script defer src="engine.js?v=2"></script>
-<script defer src="game.js?v=2"></script>
+<script defer src="game.js?v=3"></script>
 </head>
 <body>
 <div class="sky" aria-hidden="true"></div>
@@ -38,7 +38,7 @@
  </nav>
 </header>
 <main>
- <h1 aria-label="Блокоманія"><img id="bot" src="robot.svg" alt=""><img id="logo" src="title.svg" alt="Блокоманія"><em></em><em></em><em></em></h1>
+ <h1 aria-label="Блокоманія"><img id="bot" src="robot.svg" alt=""><img id="logo" src="title.svg" alt="Блокоманія"><em></em><em></em><em></em><span id="scope" aria-hidden="true" hidden></span></h1>
  <div class="metrics">
   <div><i data-icon="star"></i><div>Рахунок<strong id="score">0</strong></div></div>
   <div><i data-icon="cup"></i><div>Рекорд<strong id="best">0</strong></div></div>
@@ -50,6 +50,7 @@
  <section class="arena" aria-label="Гра">
   <div id="frame">
    <div id="board" role="grid" aria-label="Поле 8 на 8" tabindex="0"></div>
+   <div id="aim" aria-hidden="true" hidden><i></i><i></i></div>
    <div id="sparks" aria-hidden="true"></div>
    <div id="praise" aria-hidden="true" hidden></div>
   </div>

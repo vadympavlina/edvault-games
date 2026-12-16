@@ -58,11 +58,11 @@ try{
   await shot('Game');
   const client=await p.context().newCDPSession(p);
   const send=(type,touchPoints)=>client.send('Input.dispatchTouchEvent',{type,touchPoints});
-  async function dragBar(x,y,lines){
+  async function dragBar(x,y,lines,tile=1,finish='drop'){
    const r=await p.locator('#board').boundingBox();
-   const slot=await p.locator('[data-slot="0"]').boundingBox();
+   const slot=await p.locator('[data-slot="0"] .block').nth(tile).boundingBox();
    const from={x:slot.x+slot.width/2,y:slot.y+slot.height/2};
-   const u=r.width/8,to={x:r.x+x*u,y:r.y+y*u+(touch?u/2+Math.min(25,u*.48):0)};
+   const u=r.width/8,to={x:r.x+x*u,y:r.y+y*u};
    if(touch){
     await send('touchStart',[from]);
     await send('touchMove',[{x:from.x,y:from.y-u}]);
@@ -71,11 +71,31 @@ try{
     await p.mouse.move(from.x,from.y);await p.mouse.down();
     await p.mouse.move(to.x,to.y,{steps:6})
    }
-   await p.waitForFunction(n=>document.querySelectorAll('.ready').length===n,lines*8);
-   if(touch)await send('touchEnd',[]);else await p.mouse.up()
+   await p.waitForFunction(n=>!document.getElementById('aim').hidden&&document.querySelectorAll('.ready').length===n,lines*8);
+   assert.equal(await p.locator('#scope').isVisible(),touch);
+   if(lines){
+    assert.deepEqual(await p.evaluate(()=>preview.view.added),[35,36,37]);
+    if(tile===0)await shot('Dragging')
+   }
+   if(finish==='outside'){
+    const away={x:r.x+u*3,y:r.y-1.2*u};
+    if(touch)await send('touchMove',[away]);else await p.mouse.move(away.x,away.y)
+   }
+   if(finish==='cancel'&&!touch)await p.keyboard.press('Escape');
+   if(touch)await send(finish==='cancel'?'touchCancel':'touchEnd',[]);else await p.mouse.up();
+   assert.equal(await p.locator('#aim:visible,#scope:visible,#ghost:visible,.cell.preview,.slot.dragging').count(),0)
   }
   await dragBar(1.5,.5,0);
   assert.deepEqual(await get(),start);
+  for(const how of ['cancel','outside']){
+   await dragBar(4.5,4.5,1,1,how);
+   assert.deepEqual(await get(),start)
+  }
+  for(const tile of [0,2]){
+   await dragBar(3.5+tile,4.5,1,tile);
+   assert.equal((await get()).score,23);
+   await fixture()
+  }
   await dragBar(4.5,4.5,1);
   assert.equal((await get()).score,23);
   await p.reload();
@@ -87,6 +107,30 @@ try{
   assert.equal((await get()).moves,0);
   await dragBar(7.9,3.5,0);
   assert.equal((await get()).score,3);
+  await fixture();
+  // Біля кута для Т є місце поруч, але саму зайняту клітинку використати не можна.
+  await p.evaluate(()=>{state().board.fill(0);state().board[56]=4;paint()});
+  await click('[data-slot="1"]');await click('[data-index="56"]');
+  assert.equal((await get()).moves,0);
+  await fixture();
+  // Після вибору в лотку можна посунути фігуру вже на полі.
+  await click('[data-slot="0"]');
+  const box=await p.locator('#board').boundingBox(),unit=box.width/8;
+  const pt=(x,y)=>({x:box.x+unit*x,y:box.y+unit*y});
+  const hold=async pos=>{
+   if(touch)await send('touchStart',[pos]);
+   else{await p.mouse.move(pos.x,pos.y);await p.mouse.down()}
+  };
+  const move=pos=>touch?send('touchMove',[pos]):p.mouse.move(pos.x,pos.y);
+  await hold(pt(2.5,1.5));
+  await p.waitForSelector('#aim:visible');
+  assert.equal((await get()).moves,0);
+  await move(pt(4.5,4.5));
+  await p.waitForSelector('#frame.charged');
+  await move(pt(5.02,4.5)); // Незначне тремтіння на межі.
+  assert.deepEqual(await p.evaluate(()=>preview?.view?.added),[35,36,37]);
+  if(touch)await send('touchEnd',[]);else await p.mouse.up();
+  assert.equal((await get()).score,23);
   await fixture();
   await act('hint');
   assert.equal(await p.locator('.recommended').count(),3);

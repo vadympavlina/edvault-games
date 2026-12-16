@@ -130,6 +130,7 @@ function unpreview(){
 function release(){
  if(!drag)return;
  const old=drag;drag=null;
+ document.body.classList.remove('carrying');hideAim();
  slots[old.slot].classList.remove('dragging');
  $('ghost').className='';$('ghost').replaceChildren();
  if(old.el.hasPointerCapture(old.id))old.el.releasePointerCapture(old.id)
@@ -305,59 +306,150 @@ function cellIndex(e){
  const x=Math.floor(8*(e.clientX-r.left)/r.width),y=Math.floor(8*(e.clientY-r.top)/r.height);
  return x<0||x>=8||y<0||y>=8?-1:y*8+x
 }
+// На телефоні мініатюра над полем показує навіть клітинки під пальцем.
+const scope=$('scope'),aim=$('aim');
+function hideAim(){
+ aim.hidden=scope.hidden=true;
+ document.body.classList.remove('aiming');
+ guide()
+}
+function showAim(d,x,y,view){
+ aim.hidden=false;
+ aim.style.setProperty('--left',x*12.5+'%');
+ aim.style.setProperty('--topEdge',y*12.5+'%');
+ aim.style.setProperty('--spanX',d.p.w*12.5+'%');
+ aim.style.setProperty('--spanY',d.p.h*12.5+'%');
+ aim.classList.toggle('invalid',!view);
+ $('note').textContent=view?'Відпусти, щоб поставити фігуру.':'Тут зайнято. Знайди вільне місце.';
+ if(!d.touch)return;
+ if(scope.hidden){
+  scope.innerHTML=state().board.map(c=>'<i data-c="'+c+'"></i>').join('');
+  scope.hidden=false;
+  document.body.classList.add('aiming')
+ }
+ for(const i of d.marked||[]){
+  const cell=scope.children[i];
+  cell.className='';cell.dataset.c=state().board[i]
+ }
+ d.marked=[];
+ for(const [dx,dy] of d.p.tiles){
+  const i=(y+dy)*8+x+dx,cell=scope.children[i];
+  d.marked.push(i);
+  cell.dataset.c=state().hand[d.slot].color;
+  cell.className=state().board[i]?'held collision':'held'
+ }
+}
+// Рахуємо в клітинках, щоб хват не змінювався при збільшенні фігури з лотка.
+function gripAt(el,p,e){
+ const r=el.querySelector('.piece').getBoundingClientRect();
+ const u=(e.clientX-r.left)*p.w/r.width,v=(e.clientY-r.top)*p.h/r.height;
+ const tile=p.tiles.find(([x,y])=>Math.floor(u)===x&&Math.floor(v)===y);
+ // За порожній край картки або за шов між двома центральними кубиками
+ // фігура береться посередині. В інших випадках тримаємо вибраний кубик.
+ const grip=(value,length,index)=>!tile||Math.abs(value-length/2)<.1?length/2:index+.5;
+ return {x:grip(u,p.w,tile?.[0]),y:grip(v,p.h,tile?.[1])}
+}
+function dragPosition(d,r,e){
+ const unit=r.width/8,p=d.p;
+ const clamp=(v,limit)=>Math.max(0,Math.min(limit,v));
+ const x=clamp((e.clientX-r.left)/unit-d.grip.x,8-p.w);
+ const y=clamp((e.clientY-r.top)/unit-d.grip.y,8-p.h);
+ const x0=Math.round(x),y0=Math.round(y);
+ // Невелика зона на стику клітинок гасить тремтіння пальця.
+ // За межами цієї зони ніколи не шукаємо інше місце для ходу.
+ const tolerance=Math.min(d.touch?6:3,unit*.13)/unit;
+ const near=(a,b)=>Math.abs(a-b)<=.5+tolerance;
+ if(preview?.view&&near(x,preview.x)&&near(y,preview.y))return preview;
+ if(G.fits(state().board,p,x0,y0))return {x:x0,y:y0};
+ const dx=Math.sign(x-x0),dy=Math.sign(y-y0);
+ for(const [a,b] of [[x0+dx,y0],[x0,y0+dy],[x0+dx,y0+dy]]){
+  if(near(a,x)&&near(b,y)&&G.fits(state().board,p,a,b))return {x:a,y:b}
+ }
+ return {x:x0,y:y0}
+}
 function track(e){
  const d=drag;
  if(!d||e.pointerId!==d.id)return;
- if(!d.moved&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;
- const p=G.pieces[state().hand[d.slot].id],rect=board.getBoundingClientRect(),unit=rect.width/8;
- const ghost=$('ghost');
+ // Спершу натиснули на недоступну клітинку. Не пересуваємо фігуру
+ // від краю на сусіднє місце, доки користувач сам не почне рух.
+ if(!d.moved&&d.blockedStart!==undefined&&cellIndex(e)===d.blockedStart)return;
+ if(!d.moved&&d.el!==board&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<(d.touch?7:3))return;
+ const r=board.getBoundingClientRect(),unit=r.width/8,ghost=$('ghost');
  if(!d.moved){
-  d.moved=true;d.el.classList.add('dragging');
-  ghost.innerHTML=piece(state().hand[d.slot]);ghost.style.setProperty('--unit',unit+'px');ghost.className='show';
-  animate(ghost.firstChild,[{transform:'scale(.75)'},{transform:'scale(1.04)'},{transform:'none'}],135)
+  d.moved=true;slots[d.slot].classList.add('dragging');
+  ghost.innerHTML=piece(state().hand[d.slot]);ghost.className='show';
+  document.body.classList.add('carrying');
+  animate(ghost.firstChild,[{transform:'scale(.8)'},{transform:'none'}],120)
  }
- // На сенсорному екрані нижній край фігури залишається над пальцем.
- const px=e.clientX-p.w*unit/2,py=e.clientY-(d.touch?p.h*unit+Math.min(25,unit*.48):p.h*unit/2);
- ghost.style.transform='translate3d('+px+'px,'+py+'px,0)';
- // Фігура прилягає до краю, поки її центр у межах поля.
- const cx=px+p.w*unit/2,cy=py+p.h*unit/2;
- if(cx<rect.left||cx>rect.right||cy<rect.top||cy>rect.bottom){unpreview();ghost.classList.remove('match');return}
- const x=Math.max(0,Math.min(8-p.w,Math.round((px-rect.left)/unit)));
- const y=Math.max(0,Math.min(8-p.h,Math.round((py-rect.top)/unit)));
- const valid=previewAt(x,y);ghost.classList.toggle('match',!!valid)
+ if(d.unit!==unit){ghost.style.setProperty('--unit',unit+'px');d.unit=unit}
+ // До рамки можна дотягнути крайній ряд. Далі фігура повертається в лоток.
+ const margin=unit*.2;
+ if(e.clientX<r.left-margin||e.clientX>r.right+margin||e.clientY<r.top-margin||e.clientY>r.bottom+margin){
+  if(preview){unpreview();hideAim()}
+  ghost.className='show';
+  ghost.style.transform='translate3d('+(e.clientX-d.grip.x*unit)+'px,'+(e.clientY-d.grip.y*unit)+'px,0)';
+  return
+ }
+ const {x,y}=dragPosition(d,r,e);
+ if(!aim.hidden&&preview?.x===x&&preview.y===y)return;
+ const view=previewAt(x,y);
+ // На полі показуємо лише те місце, яке отримає commit().
+ ghost.className=view?'':'show blocked';
+ if(!view)ghost.style.transform='translate3d('+(r.left+x*unit)+'px,'+(r.top+y*unit)+'px,0)';
+ showAim(d,x,y,view)
+}
+function beginDrag(e,el,grip,same=false){
+ const p=G.pieces[state().hand[selected].id];
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,el,slot:selected,p,grip,moved:false,same,touch:e.pointerType==='touch'};
+ // Слухачі документа працюють і в разі відмови браузера в захопленні.
+ try{el.setPointerCapture(e.pointerId)}catch{}
 }
 slots.forEach((el,slot)=>{
  el.onpointerdown=e=>{
-  if(drag||!e.isPrimary||e.button!==0)return;
+  if(drag||!e.isPrimary||e.button!==0||el.disabled)return;
   const same=slot===selected;
-  if(!select(slot))return;
-  el.setPointerCapture(e.pointerId);
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY,el,slot,moved:false,same,touch:e.pointerType!=='mouse'}
+  const grip=gripAt(el,G.pieces[state().hand[slot].id],e);
+  if(select(slot))beginDrag(e,el,grip,same)
  };
- el.onpointermove=track;
- el.onpointerup=e=>{
-  if(!drag||e.pointerId!==drag.id)return;
-  track(e);
-  const {moved,same}=drag;release();
-  if(moved){
-   if(!commit()){cancel();note('Вибери вільне місце для фігури.')}
-  }else if(same)cancel()
- };
- el.onpointercancel=el.onlostpointercapture=e=>{if(drag&&e.pointerId===drag.id)cancel()};
- el.onclick=e=>{if(!e.detail)keyboardSelect(slot)}
+ el.oncontextmenu=e=>e.preventDefault();
+ el.onclick=e=>{if(!e.detail&&!e.pointerType)keyboardSelect(slot)}
 });
+document.addEventListener('pointermove',track);
+document.addEventListener('pointerup',e=>{
+ if(!drag||e.pointerId!==drag.id)return;
+ track(e);
+ const {moved,same,el}=drag;release();
+ if(moved||el===board){
+  const onBoard=!!preview;
+  if(!commit()){
+   if(el===board&&onBoard)unpreview();else cancel();
+   if(onBoard)note('Тут зайнято. Обери вільні клітинки.')
+  }
+ }else if(same)cancel()
+});
+function interrupt(e){
+ if(drag?.id===e.pointerId)cancel()
+}
+document.addEventListener('pointercancel',interrupt);
+document.addEventListener('lostpointercapture',e=>{if(e.target===drag?.el)interrupt(e)});
 board.onpointermove=e=>{
  if(drag||e.pointerType!=='mouse'||selected<0||hinted)return;
  const i=cellIndex(e);if(i>=0)atCell(i)
 };
 board.onpointerleave=()=>{if(!hinted&&!drag&&!cursor)unpreview()};
-board.onclick=e=>{
- if(drag||locked||dialog.open)return;
+// Вибравши фігуру дотиком, можна ще уточнити місце на полі до відпускання.
+board.onpointerdown=e=>{
+ if(drag||locked||dialog.open||!e.isPrimary||e.button!==0||syncDay())return;
  const i=cellIndex(e);if(i<0)return;
  if(selected<0){note('Спочатку вибери фігуру знизу.');return}
- if(!preview?.view?.added.includes(i)){hinted=false;atCell(i)}
- if(!commit()){unpreview();note('Тут замало місця. Спробуй іншу клітинку.')}
+ hinted=false;cursor=null;
+ if(!preview?.view?.added.includes(i))atCell(i);
+ const grip={x:i%8-preview.x+.5,y:Math.floor(i/8)-preview.y+.5};
+ beginDrag(e,board,grip);
+ if(!preview.view)drag.blockedStart=i;
+ track(e)
 };
+board.oncontextmenu=e=>{if(drag)e.preventDefault()};
 function keyboardSelect(slot){
  if(!select(slot))return;
  const p=G.pieces[state().hand[slot].id];
@@ -367,9 +459,10 @@ function keyboardSelect(slot){
  board.focus({preventScroll:true})
 }
 document.addEventListener('keydown',e=>{
- if(dialog.open||e.altKey||drag)return;
- if(e.ctrlKey||e.metaKey||locked)return;
+ if(dialog.open||e.altKey)return;
  if(e.key==='Escape')return cancel();
+ if(drag)return;
+ if(e.ctrlKey||e.metaKey||locked)return;
  if(e.code==='KeyH')return hint();
  if(/^[1-3]$/.test(e.key))return keyboardSelect(Number(e.key)-1);
  if(selected<0)return;
@@ -418,7 +511,7 @@ function action(k){
  }
  if(k==='help'){
   popup(k,'Як грати','<div class="example" aria-hidden="true">'+[1,1,3,3,2,2,2,2].map(c=>'<span class="block">'+gem(c)+'</span>').join('')+'</div>'+
-  '<p>Перетягни фігуру знизу на вільні клітинки. Можна також вибрати фігуру й торкнутися місця на полі.</p>'+
+  '<p>Візьми фігуру за будь-який кубик і перетягни його на потрібну клітинку. Біла рамка показує місце ходу, червона — перешкоду. Або вибери фігуру, притисни її до поля й посунь. Хід зарахується, коли відпустиш.</p>'+
   '<p>Заповни рядок або стовпчик будь-якими кольорами. Вибирай місце уважно. Після ходу пересунути фігуру вже не можна. Використай усі три, щоб отримати новий набір.</p>'+
   '<p>Кожен блок дає 1 очко, одна лінія — 20, дві одночасно — 80. Збирай лінії кілька ходів поспіль, щоб підняти множник до ×5. Чисте поле дає ще 100 очок.</p>'+
   '<p>'+(mode==='daily'?'Збери '+G.GOAL+' ліній за '+G.LIMIT+' ходів.':'Грай, доки хоч одна фігура вміщується на полі.')+'</p>'+
@@ -446,7 +539,7 @@ dialog.onclick=e=>{
 document.addEventListener('fullscreenchange',controls);
 window.addEventListener('blur',()=>{if(drag)cancel()});
 window.addEventListener('resize',()=>{if(drag)cancel()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncDay()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(drag)cancel()}else syncDay()});
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=svg(el.dataset.icon));
 for(const el of document.querySelectorAll('nav button,.actions button'))el.title=el.getAttribute('aria-label')||el.textContent.trim();
 read();choose(mode);
