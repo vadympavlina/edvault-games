@@ -62,15 +62,48 @@ try{
   await act('reset');await p.waitForSelector('#modal',{state:'hidden'});
   assert.equal((await get()).moves,0);
   const rapid=await p.evaluate(async()=>{
+   // Для цього поля рух угору після першого злиття неможливий.
+   current().s=CatPuzzle.start(mode,18);paint();
    let expected=state();
    for(const dir of ['left','up','right','down']){
     expected=CatPuzzle.move(expected,mode,dir)?.state||expected;turn(dir)
    }
    while(frameTimer!==null)await new Promise(r=>setTimeout(r,60));
-   return JSON.stringify(expected)===JSON.stringify(state())&&state().board.every((v,i)=>
+   return !pending.length&&state().moves===3&&JSON.stringify(expected)===JSON.stringify(state())&&state().board.every((v,i)=>
     v===Number(document.querySelector('#tiles [data-i="'+i+'"]')?.dataset.value||0))
   });
   assert.ok(rapid);
+  // Дві пари на різних рядках. Сусід, який не зливається, має залишитись на полі.
+  const merge=await p.evaluate(async()=>{
+   state().board=[0,2,4,0,8,8,16,32,2,4,64,64,0,0,8,4];
+   paint();
+   const held=$('tiles').querySelector('[data-i="8"]');
+   turn('left');
+   while(frameTimer!==null)await new Promise(resolve=>setTimeout(resolve,15));
+   return [held.isConnected,$('sparks').childElementCount,
+    ...[...$('tiles').querySelectorAll('.merged')].map(el=>+el.dataset.value)]
+  });
+  assert.deepEqual(merge,[true,2,16,128]);
+  await p.evaluate(()=>undo());
+  assert.equal(await p.locator('#sparks > *,#tiles .merged,.gain').count(),0);
+  if(touch){
+   // Іскри крайніх пар не мають змінювати масштаб сторінки на телефоні.
+   const width=await p.evaluate(async()=>{
+    turn('right');
+    while(frameTimer!==null)await new Promise(resolve=>setTimeout(resolve,15));
+    for(const a of $('sparks').getAnimations({subtree:true})){a.pause();a.currentTime=220}
+    return document.documentElement.scrollWidth
+   });
+   assert.equal(width,p.viewportSize().width);
+   await p.evaluate(()=>undo())
+  }
+  await p.emulateMedia({reducedMotion:'reduce'});
+  assert.deepEqual(await p.evaluate(()=>{
+   turn('left');
+   return [frameTimer,$('sparks').childElementCount,$('tiles').getAnimations({subtree:true}).length,
+    state().board[4],state().board[10]]
+  }),[null,0,0,16,128]);
+  await p.emulateMedia({reducedMotion:'no-preference'});
   await p.evaluate(()=>{choose('daily');current().day=19991111;turn('left')});
   assert.ok(await p.evaluate(()=>state().moves===0&&current().day===dayKey()));
   await p.evaluate(()=>{state().moves=79;state().board=[64,64,...Array(14).fill(0)];paint();turn('left')});

@@ -66,7 +66,6 @@ function banner(text){
  clearTimeout(bannerTimer);
  const el=$('banner');
  el.textContent=text;
-
  el.hidden=false;bannerTimer=setTimeout(()=>el.hidden=true,2400)
 }
 function xy(i){
@@ -74,9 +73,6 @@ function xy(i){
  return 'translate('+(i%n)* (100+spacing())+'%,'+Math.floor(i/n)*(100+spacing())+'%)'
 }
 const spacing=()=>config().size===4?7:6;
-function tile(v,i){
- return '<div class="tile" data-i="'+i+'" data-value="'+v+'" style="transform:'+xy(i)+'">'+tileMarkup(v)+'</div>'
-}
 function clearHint(){
  if(!hDirection)return;
  hDirection=null;
@@ -114,37 +110,136 @@ function animate(el,frames,duration,easing='ease-out'){
  if(!el||reduce.matches||!el.animate)return;
  return el.animate(frames,{duration,easing})
 }
-function sparks(i){
- const wrap=$('sparks'),n=config().size;
- for(let j=0;j<9;j++){
-  const a=document.createElement('i'),ang=j*Math.PI*2/9;
-  a.style.left=((i%n+.5)*100/n)+'%';a.style.top=((Math.floor(i/n)+.5)*100/n)+'%';
-  a.style.background=['#ffd256','#ff99c4','#91fff4','#fffee2'][j%4];
-  wrap.append(a);
-  const anim=animate(a,[{transform:'scale(.6)'},{opacity:1,offset:.4},{transform:'translate('+Math.cos(ang)*630+'%,'+Math.sin(ang)*630+'%) rotate(135deg) scale(.3)',opacity:0}],430);
-  if(anim)anim.onfinish=()=>a.remove();else a.remove()
+// Під час руху зовнішній елемент змінює місце, а всередині нього котик стискається.
+const prototypes=new Map();
+function makeTile(v,i){
+ if(!prototypes.has(v)){
+  const node=document.createElement('div');
+  node.className='tile';node.dataset.value=v;node.innerHTML=tileMarkup(v);
+  prototypes.set(v,node)
  }
+ const tile=prototypes.get(v).cloneNode(true);
+ tile.dataset.i=i;tile.style.transform=xy(i);return tile
 }
-function renderTiles(result){
- const t=$('tiles');
- t.innerHTML=state().board.map((v,i)=>v?tile(v,i):'').join('');
- if(result){
-  const at=i=>t.querySelector('[data-i="'+i+'"] .kitten');
-  for(const i of result.merges){
-   animate(at(i),[{transform:'scale(.76)'},{transform:'scale(1.13)',offset:.46},{transform:'scale(1)'}],195);
-   animate(at(i)?.nextElementSibling,[{opacity:.6},{opacity:1}],160);
-   if(!reduce.matches)sparks(i)
+function slideTiles(result,dir,ms){
+ $('sparks').replaceChildren();
+ const alongX=dir==='left'||dir==='right';
+ const targets=new Map(result.paths.map(({from,to})=>[from,to]));
+ for(const el of $('tiles').children){
+  el.classList.remove('merged','discovered');
+  const from=+el.dataset.i,to=targets.get(from)??from;
+  if(from!==to){
+   el.style.transform=xy(to);
+   el.style.zIndex='2';
+   animate(el,[{transform:xy(from)},{transform:xy(to)}],ms,'cubic-bezier(.34,.04,.58,1)')
   }
-  const baby=at(result.spawned);
-  animate(baby,[{transform:'scale(.5)',opacity:0},{transform:'scale(1)',opacity:1}],130);
-  animate(baby?.nextElementSibling,[{opacity:0},{opacity:1}],140)
+  if(!ms||!result.merges.includes(to))continue;
+  const cub=el.firstElementChild;
+  const squeeze=alongX?'scale(.72,1.02)':'scale(1.02,.72)';
+  animate(cub,[
+   {transform:'none'},{transform:alongX?'scale(1.04,.97)':'scale(.97,1.04)',offset:.52},
+   {transform:squeeze}
+  ],ms,'ease-in');cub.style.transform=squeeze;
  }
+ return targets
+}
+
+// Верхня межа кількості частинок спільна для всіх пар одного ходу.
+function burst(i,v,count,special){
+ const fx=document.createElement('div');
+ fx.className='burst';fx.style.transform=xy(i);
+ const [,light,color]=kittens[coatIndex(v)];
+ fx.style.setProperty('--shine',color);
+ fx.innerHTML='<span class="ring"></span>';
+ const amount=Math.min(special?12:8,Math.floor(24/count));
+ const duration=special?620:460;
+ const n=config().size;
+ const offset=(cell,distance)=>{
+  if(cell===0)distance=Math.max(distance,-.55);
+  if(cell===n-1)distance=Math.min(distance,.59);
+  return distance*100+'%'
+ };
+ for(let j=0;j<amount;j++){
+  const angle=(j/amount+.06+i*.17)*Math.PI*2;
+  const d=(j%2 ? .64 : .79)*(special?1.18:1);
+  const a=document.createElement('span');
+  const heart=(j===1&&count<=3)||(special&&j===7);
+  a.className=heart?'heart':j%3?'glint':'dust';
+  a.style.color=heart?'#ff83ac':['#fff8b5',light,'#ffce55','#fff'][j%4];
+  a.style.setProperty('--dx',offset(i%n,Math.cos(angle)*d));
+  a.style.setProperty('--dy',offset(Math.floor(i/n),Math.sin(angle)*d));
+  a.style.setProperty('--angle',(j%2?-24:29)+'deg');
+  a.style.setProperty('--wait',j%3*21+'ms');
+  fx.append(a)
+ }
+ fx.style.setProperty('--duration',duration+'ms');
+ $('sparks').append(fx);
+ // Очищення працює і при переході в іншу вкладку або вимкненні анімацій.
+ setTimeout(()=>fx.remove(),duration+85)
+}
+function cheer(result,discovery){
+ const hero=$('buddy').firstElementChild;
+ const large=discovery||result.merges.length>1;
+ const tilt=result.merges[0]%2?1:-1;
+ const jump=large?15:8;
+ const length=large?520:390;
+ if(!reduce.matches){
+  for(const old of hero.getAnimations?.()||[])old.cancel();
+  animate(hero,[
+   {transform:'none'},
+   {transform:'translateY(4%) scale(1.06,.90)',offset:.13},
+   {transform:`translateY(-${jump}%) rotate(${tilt*7}deg) scale(.98,1.07)`,offset:.39},
+   {transform:'translateY(2%) scale(1.05,.95)',offset:.7},
+   {transform:'none'}
+  ],length);
+  hero.querySelectorAll('.mitten').forEach((el,k)=>{
+   animate(el,[{transform:'none'},{transform:'translateY(-8px)',offset:k ? .52 : .36},{transform:'none'}],length)
+  });
+  if(discovery)animate($('album'),[{transform:'none'},{transform:'scale(1.09) rotate(-3deg)'},{transform:'none'}],420)
+ }
+ play(discovery?[523,659,784,1047]:large?[440,554,659]:[392,523]);
+ if(reduce.matches)return;
+ document.querySelector('.gain')?.remove();
+ const tip=document.createElement('span');
+ tip.className='gain';tip.textContent='+'+result.gain;
+ $('score').parentElement.append(tip);
+ const anim=animate(tip,[{transform:'translateY(0)'},{transform:'translateY(-42px)',opacity:0}],680);
+ if(anim)anim.onfinish=()=>tip.remove();else tip.remove()
+}
+function renderTiles(result,targets,discovery){
+ const layer=$('tiles'),settled=new Set();
+ if(!result)layer.replaceChildren();
+ // Залишаємо в DOM усі плитки, які не злились, навіть якщо вони проїхали через іншу пару.
+ for(const el of Array.from(layer.children)){
+  const i=targets.get(+el.dataset.i)??+el.dataset.i;
+  if(result.merges.includes(i)){el.remove();continue}
+  el.style.zIndex='';el.dataset.i=i;settled.add(i)
+ }
+ state().board.forEach((v,i)=>{
+  if(!v||settled.has(i))return;
+  const el=makeTile(v,i);
+  layer.append(el);
+  // Коли наступний рух уже в черзі, не запускаємо ефект, який одразу перерветься.
+  if(!result||reduce.matches||pending.length)return;
+  if(i===result.spawned){
+   animate(el.firstElementChild,[{transform:'scale(.43)',opacity:.15},{transform:'scale(1.04)',offset:.72},{transform:'scale(1)'}],180);
+   return
+  }
+  const special=discovery&&v===unlocked;
+  el.classList.add('merged');
+  if(special)el.classList.add('discovered');
+  burst(i,v,result.merges.length,special)
+ });
  board.setAttribute('aria-label',config().size+' на '+config().size+'. '+state().board.map(x=>x||'пусто').join(', '));
  $('spoken').textContent='Рахунок '+state().score+'. Найбільша плитка '+Math.max(...state().board)
 }
+$('tiles').addEventListener('animationend',event=>{
+ if(event.animationName==='land')event.target.parentElement.classList.remove('merged','discovered')
+});
 function stop(){
  clearTimeout(frameTimer);frameTimer=null;pending=[];drag=null;
- $('banner').hidden=true;$('sparks').replaceChildren()
+ $('banner').hidden=true;$('sparks').replaceChildren();
+ document.querySelectorAll('.gain').forEach(el=>el.remove())
 }
 function undo(){
  if(syncDay()||!current().history.length)return;
@@ -158,6 +253,8 @@ function turn(dir){
  $('banner').hidden=true;
  if(!r){
   if(E.status(g.s,mode)!=='playing')return outcome();
+  // Заблокований напрямок не має зупиняти наступні свайпи з черги.
+  if(pending.length)return turn(pending.shift());
   const dx=dir==='left'?-4:dir==='right'?4:0,dy=dir==='up'?-4:dir==='down'?4:0;
   animate($('tiles'),[{transform:'none'},{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],145);return
  }
@@ -167,24 +264,23 @@ function turn(dir){
  if(discovery)unlocked=max;
  if(E.status(g.s,mode)==='won')g.won=true;
  save();updateStats();
- const ms=reduce.matches?0:pending.length?65:108;
- for(const {from,to} of r.paths){
-  const el=$('tiles').querySelector('[data-i="'+from+'"]');
-  el.style.transition='transform '+ms+'ms cubic-bezier(.24,.69,.35,1)';
-  el.style.transform=xy(to);el.style.zIndex='2'
- }
- if(r.gain){
-  play(discovery?[523,659,784,1047]:[392,523]);
-  const tip=document.createElement('span');tip.className='gain';tip.textContent='+'+r.gain;
-  $('score').parentElement.append(tip);
-  const anim=animate(tip,[{transform:'translateY(0)'},{transform:'translateY(-42px)',opacity:0}],680);
-  if(anim)anim.onfinish=()=>tip.remove();else tip.remove();
-  animate($('buddy').firstElementChild,[{transform:'translateY(0)'},{transform:'translateY(-8%) rotate(4deg)'},{transform:'translateY(0)'}],230)
- }else play([310]);
+ const ms=reduce.matches?0:pending.length?70:r.gain?138:106;
+ const targets=slideTiles(r,dir,ms);
+ if(!r.gain)play([310]);
  function finish(){
-  frameTimer=null;renderTiles(r);
+  frameTimer=null;
+  const ended=E.status(g.s,mode)!=='playing';
+  if(ended)pending=[];
+  renderTiles(r,targets,discovery);
+  if(r.gain&&(!pending.length||discovery))cheer(r,discovery);
   if(discovery)banner('+ '+catName(max));
-  if(outcome()){pending=[];return}
+  if(ended){
+   // Даємо побачити останнє злиття перед появою вікна з результатом.
+   if(r.gain&&!reduce.matches){
+    frameTimer=setTimeout(()=>{frameTimer=null;outcome()},470)
+   }else outcome();
+   return
+  }
   if(pending.length)turn(pending.shift())
  }
  if(ms)frameTimer=setTimeout(finish,ms);else finish()
@@ -303,7 +399,7 @@ board.oncontextmenu=e=>e.preventDefault();
 window.addEventListener('blur',()=>{drag=null;pending=[]});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncDay()});
 document.addEventListener('fullscreenchange',updateTools);
-$('landscape').innerHTML=skyline();
+$('landscape').innerHTML=catPalette()+skyline();
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 $('star').innerHTML=medal('star');$('cup').innerHTML=medal('best');
 $('arrows').innerHTML=E.directions.map(d=>'<button data-action="move-'+d+'" aria-label="Хід '+dirNames[d]+'">'+arrow(d)+'</button>').join('');
