@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#204738">
+<title>Базилік · Edvault Games</title>
+<meta name="description" content="Облаштуй своє бістро, готуй для гостей і збирай команду. Тривимірна гра українською.">
+<link rel="canonical" href="https://games.edvault.online/basil/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="uk_UA">
+<meta property="og:title" content="Базилік · Edvault Games">
+<meta property="og:description" content="Облаштуй власне бістро та прийми перших гостей.">
+<meta property="og:url" content="https://games.edvault.online/basil/">
+<meta property="og:image" content="https://games.edvault.online/basil/cover.webp">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Гості та команда в бістро «Базилік»">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="basil.svg">
+<link rel="stylesheet" href="ui.css">
+</head>
+<body>
+<main id="game">
+<canvas id="scene" aria-label="Тривимірний зал. Перетягни для обертання, прокрути для наближення."></canvas><div id="tags"></div><div id="effects"></div><div id="marker" hidden></div><button id="waypoint" hidden></button><div id="stick" hidden aria-label="Джойстик"><i></i></div><aside id="orders" aria-label="Замовлення" hidden></aside>
+<header>
+ <button id="brand" data-panel="settings" class="cream" aria-label="Назва й налаштування"><img src="basil.svg" alt=""><span><strong id="title"></strong><small id="lvl"></small><em><i id="xp"></i></em></span></button>
+ <div id="time" class="cream"><button data-panel="calendar" id="day"></button></div>
+ <div id="money" class="cream"><button data-panel="report" id="cash"></button><button data-panel="report" id="stars"></button><button data-panel="settings" id="settings" aria-label="Налаштування"></button></div>
+</header>
+<button id="daily" class="cream" data-panel="calendar"></button><button id="task" data-panel="goals" class="cream"></button>
+<div id="zoom" class="cream"></div>
+<div id="tips"></div><button id="offer" data-panel="offer" class="cream" hidden></button>
+<div id="bubble" hidden></div>
+<div id="toast" role="status"></div>
+<div id="dock"><nav class="cream" id="tools"></nav><div id="owner" class="cream" hidden></div><button id="start"></button></div>
+<div id="studioView" class="cream" hidden>
+ <button data-act="plan" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V4h6m6 0h6v6m0 4v6h-6m-6 0H3v-6M8 9h8v6H8z"/></svg><span>Згори</span></button>
+ <button data-act="section:placed"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/></svg>У залі <b id="pieceCount"></b></button>
+</div>
+<div id="placeHint" role="status" hidden></div>
+<section id="builder" class="cream" hidden></section>
+</main>
+<dialog id="panel" aria-labelledby="heading"></dialog>
+<script src="three.min.js"></script><script src="sim.js"></script><script src="models.js"></script><script src="interior.js"></script><script src="actors.js"></script><script src="scene.js"></script><script src="tickets.js"></script><script src="icons.js"></script><script src="collections.js"></script><script src="studio.js"></script><script src="controls.js"></script><script src="wardrobe.js"></script><script src="pantry.js"></script><script src="ui.js"></script>
+</body>
+</html>

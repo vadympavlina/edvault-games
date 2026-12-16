@@ -1,0 +1,316 @@
+const ico={sell:'M3 6h18M9 6V3h6v3M5 6l1 14h12l1-14m-9 4v6m4-6v6',copy:'M9 9h12v12H9zM5 15H3V3h12v2',
+ gear:'M9 4l1-2h4l1 2 3 1 2-.2 2 4-2 2v2l2 2-2 4-2-.2-3 1-1 2h-4l-1-2-3-1-2 .2-2-4 2-2v-2L2 9l2-4 2 .2ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+ play:'M7 4L20 12 7 20Z',left:'M19 12H5l6-6m-6 6 6 6',plus:'M5 12h14m-7-7v14',minus:'M5 12h14',
+ close:'M6 6l12 12M6 18 18 6',fit:'M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M9 12h6',
+ check:'M4 12l5 5L20 6',rotate:'M21 12a9 9 0 1 1-3-7l2 2M20 2v5h-5',
+ undo:'M10 5L3 11l7 6M4 11h10q7 0 7 8',more:'M9 5l7 7-7 7',chart:'M4 20V10h3v10zm7 0V4h3v16zm7 0V7h3v13z'
+};
+function icon(k){return '<svg class="ic '+k+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+ico[k]+'"/></svg>'}
+const toolData={
+ build:['Дизайн','<path fill="#b25f3e" d="M8 13h23L29 33h-4L24 17H14l-1 16H9Z"/><ellipse cx="20" cy="14" rx="17" ry="8" fill="#ae502a"/><ellipse cx="20" cy="11" rx="17" ry="8" fill="#fdba62"/><path d="M5 11Q18 17 35 9" fill="none" stroke="#ffdc88" stroke-width="2"/>'],
+ menu:['Меню','<rect x="7" y="4" width="27" height="32" rx="4" fill="#ac4031"/><rect x="9" y="6" width="23" height="27" rx="3" fill="#fff6d9"/><rect x="6" y="2" width="25" height="29" rx="4" fill="#ed6945"/><rect x="9" y="3" width="3" height="28" rx="1" fill="#c34638"/><circle cx="21" cy="14" r="6" fill="#ffe9ba"/><path d="M16 24h10" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>'],
+ stock:['Запаси','<path d="M10 19Q13-7 29 17" fill="none" stroke="#8a552b" stroke-width="4"/><circle cx="11" cy="16" r="7" fill="#ec6443"/><circle cx="21" cy="14" r="7" fill="#f7b929"/><ellipse cx="29" cy="14" rx="7" ry="11" fill="#589557" transform="rotate(28 29 14)"/><path d="M4 18H36L32 34H8Z" fill="#c2793d"/><path d="M4 19H36M10 25h20M12 30h16" stroke-width="4" stroke="#f2b455" stroke-linecap="round"/>'],
+ staff:['Команда','<path d="M9 16Q-1 16 4 8Q7 4 12 6Q20-5 27 6Q38 4 37 13Q36 17 31 17V28H9Z" fill="#ece3d1" stroke="#cdb79c" stroke-width="2"/><path d="M10 21H30V30H10Z" fill="#fbf7ea"/><path d="M9 27H31V34H9Z" fill="#41815f"/><path d="M16 12v10m8-10v10" stroke="#cfbfac" stroke-width="2.5"/>'],
+ grow:['Розвиток','<rect x="5" y="16" width="29" height="18" rx="3" fill="#e1a050"/><rect x="9" y="19" width="9" height="11" rx="2" fill="#81baba"/><path d="M22 34V20h8v14" fill="#884237"/><path d="M6 5h27l4 10q-4 7-9 0-4 7-8 0-4 7-8 0-4 7-10 0Z" fill="#dc5a3e"/><path d="M13 5h4l-1 10H9zm10 0h4l4 10h-7z" fill="#fff1bf"/>'],
+ report:['Звіт','<rect x="3" y="22" width="8" height="13" rx="2" fill="#e89344"/><rect x="15" y="15" width="8" height="20" rx="2" fill="#64ad79"/><rect x="27" y="9" width="8" height="26" rx="2" fill="#398267"/><path d="M5 16l9-9 5 2L30 2" stroke="#dc773e" stroke-width="3" fill="none" stroke-linecap="round"/>']
+};
+const toolIcon=k=>'<svg viewBox="0 0 40 40">'+toolData[k][1]+'</svg>';
+const money=v=>'<span class="price"><i class="coin"></i>'+v+'</span>';
+const btn=(label,code,off=false,cls='')=>`<button class="btn ${cls}" data-act="${code}" ${off?'disabled':''}>${label}</button>`;
+const tiny=(name,k,label)=>`<button data-act="${name}" title="${label}" aria-label="${label}">${icon(k)}</button>`;
+const titles={calendar:'Події та свята',outfit:'Гардероб',offer:'Замовлення з собою',goals:'Завдання',event:'План на день',settings:'Моє бістро',new:'Нова гра',team:'Команда',...Object.fromEntries(Object.entries(toolData).map(([k,v])=>[k,v[0]]))};
+$('settings').innerHTML=icon('gear');
+$('tools').innerHTML=Object.keys(toolData).map(k=>`<button data-panel="${k}">${toolIcon(k)}${toolData[k][0]}</button>`).join('');
+$('zoom').innerHTML=tiny('in','plus','Наблизити')+tiny('fit','fit','Показати весь зал')+tiny('out','minus','Віддалити')+tiny('turnL','rotate','Обернути ліворуч')+tiny('turnR','rotate','Обернути праворуч');
+const panel=$('panel');
+let activePanel='',toastTimer,context;
+function toast(t){
+ const node=panel.open?$('msg'):$('toast');if(!node)return;
+ node.textContent=t;node.classList.add('on');clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>node.classList.remove('on'),2450)
+}
+function tone(k='tap'){
+ if(!s.sound)return;
+ try{
+ context??=new (window.AudioContext||window.webkitAudioContext)();
+ if(context.state==='suspended')context.resume();
+ const notes={open:[392,494,587],coin:[740,988],level:[523,659,784,1047],tap:[590]};
+ (notes[k]||notes.tap).forEach((hz,i)=>{
+ const o=context.createOscillator(),v=context.createGain(),t=context.currentTime+i*.09;
+ o.frequency.value=hz;v.gain.setValueAtTime(.045,t);v.gain.exponentialRampToValueAtTime(.0001,t+.23);
+ o.connect(v);v.connect(context.destination);o.start(t);o.stop(t+.25)
+ })}catch{}
+}
+const write=(id,content)=>{if($(id).dataset.mark!==content){$(id).dataset.mark=content;$(id).innerHTML=content}};
+function notifyScene(){
+ const d=s.run,clock=d?Math.min(1260,600+Math.floor(d.t*10)):600;
+ $('title').textContent=s.name;$('lvl').textContent='Рівень '+level()+'  ·  '+s.xp%75+'/75';
+ $('xp').style.width=s.xp%75/75*100+'%';
+ write('cash',money(s.cash));write('stars','<svg class="star" viewBox="0 0 24 24"><path d="M12 1 15 8 23 9 17 15 19 23 12 19 5 23 7 15 1 9 9 8Z"/></svg>'+s.rating.toFixed(1));
+ $('daily').hidden=!!d||building;
+ write('daily',recipes[specialId()].icon+'<div><small>'+occasions[eventId()][0]+'</small><strong>'+recipes[specialId()].name+'</strong><span>Страва дня · +'+tipBonus(recipes[specialId()])+' мон.</span></div>'+icon('more'));
+ write('day','<span>'+occasions[eventId()][2]+'</span><div>День '+s.day+'<small>'+Math.floor(clock/60)+':'+String(clock%60).padStart(2,'0')+'</small></div>');
+
+ write('start',!d?icon('play')+'Відкрити бістро':icon('chart')+'За зміну '+money(d.sales+d.tips));
+ $('start').classList.toggle('live',!!d);
+ const m=missions.findIndex((a,i)=>!s.goals.includes(i));
+ if(m<0)write('task',glyph('gift')+' Усі цілі виконано');
+ else{
+ const [name,get,max]=missions[m],amount=Math.min(max,get());
+ write('task','<span class="badge">'+(amount===max?glyph('gift'):glyph('target'))+'</span><span><small>'+(amount===max?'Забрати нагороду':'Завдання · '+amount+'/'+max)+'</small><b>'+name+'</b><em><i style="width:'+amount/max*100+'%"></i></em></span>')
+ }
+ const o=d?.offer;
+ $('offer').hidden=!o||!['open','cooking'].includes(o.state);
+ if(!$('offer').hidden)write('offer',o.state==='open'?glyph('tag')+' Замовлення ×'+o.n+'  ›':glyph('cook')+' На кухні · '+(d.t<o.due?Math.ceil(o.due-d.t)+' с':'без бонусу'));
+ if(d){
+ const waiting=d.parties.filter(p=>p.phase==='queue');
+ write('tips',d.t>=66?'Завершуємо замовлення':waiting.length?glyph('clock')+' У черзі · '+waiting.map(p=>p.n+' ос.').join(', '):glyph('wait')+' Обслужено '+d.served+'  ·  Групи '+d.arrived+'/'+d.count);
+ }else write('tips','');
+ updateTickets();ownerPanel();
+}
+function inspect(p){
+ inspected=p.id;
+ const g=s.run?.parties.find(a=>a.table===p.id);
+ const detail=g?.phase==='cook'&&getOwner(s.run)?.job===g.id?'Ти готуєш страву':g?({ask:'Прийми замовлення',take:'Приймаємо замовлення',tray:'Страва на таці',pickup:'На видачі',walk:'Гості йдуть до столу',order:'Замовлення на кухні',cook:'Кухар готує',ready:'Готово до подачі',serve:'Офіціант несе страву',eat:'Гості смакують',dirty:'Потрібно прибрати',clear:'Прибирання'})[g.phase]:'Вільний';
+ const box=$('bubble');box.hidden=false;
+ write('bubble',tiny('hide','close','Закрити')+'<b>'+(capacity(p)?'Столик №'+tableNumber(p.id):pieces[p.type][0])+'</b><p>'+(capacity(p)?detail:'Затишок +'+pieces[p.type][3])+(g?'<br>'+recipes[g.dish].icon+' '+recipes[g.dish].name+' × '+g.n:'')+'</p>'+(!s.run?btn('Переставити','move:'+p.id):g&&commands[g.phase]&&getOwner(s.run)?btn(commands[g.phase],'help:'+g.id,!!getOwner(s.run).job):''))
+}
+function row(em,title,copy,act='',cls=''){
+ return '<article class="entry '+cls+'"><div class="pic">'+em+'</div><div class="details"><strong>'+title+'</strong><p>'+copy+'</p></div><div class="end">'+act+'</div></article>'
+}
+function intro(title,p){return '<div class="intro"><h3>'+title+'</h3><p>'+p+'</p></div>'}
+function link(name,key){return '<button class="btn soft" data-panel="'+key+'">'+name+icon('more')+'</button>'}
+function duties(){
+ if(!s.staff.length)return '';
+ const actions={ask:'Приймати замовлення',order:'Готувати',ready:'Подавати страви',dirty:'Прибирати'};
+ return '<section class="duties"><h4>Мої обов’язки</h4><p>Вибери дії, які хочеш виконувати самостійно. У режимі «Авто» команда бере всі доступні завдання. Розпочаті дії працівники завершують.</p><div>'+Object.entries(actions).map(([k,name])=>{
+  const qualified=s.staff.some(a=>a.role==='cook'?k==='order':a.role==='clean'?k==='dirty':k!=='order');
+  return '<button data-act="duty:'+k+'" '+(qualified?'':'disabled')+' aria-pressed="'+!!(s.self[k]||!qualified)+'"><strong>'+name+'</strong><small>'+(!qualified?'Потрібен працівник':s.self[k]?'Виконую я':'Доручено команді')+'</small></button>'
+ }).join('')+'</div></section>'
+}
+function staffPage(){
+ return '<div class="dressLink">'+glyph('owner')+'<b>Уніформа команди</b>'+link('Гардероб','outfit')+'</div>'+row(glyph('owner'),'Твій персонаж · без зарплати','Ходи клавішами WASD, стрілками або натискай на підлогу. Клавіша E виконує підказану дію. Кожен працівник бере на себе свою частину роботи.',btn(s.assist?'Керувати вручну':'Увімкнути авто','assist'))+duties()+intro('Виплати за зміну · '+wages()+' монет','Нові працівники й навчання доступні до відкриття. Вищий ранг прискорює роботу.')+
+ s.staff.map((w,i)=>row(team[w.role][1],w.name+' · '+team[w.role][0], 'Ранг '+w.rank+' / 3 · '+wage(w)+' за день', (w.rank<3?btn('Навчити '+money(w.rank*65),'train:'+i,!!s.run):'<small>Майстер</small>')+btn('Звільнити','fire:'+i,!!s.run,'soft'))).join('')+
+ '<h3>Найм</h3>'+Object.entries(team).map(([k,a])=>row(a[1],a[0],a[4]+' '+a[3]+' монет за день.',btn('Найняти '+money(a[2]),'hire:'+k,!!s.run||s.staff.filter(v=>v.role===k).length>=(k==='clean'?1:3)))).join('')
+}
+const expansions=[300,625,990];
+function growPage(){
+ const cost=expansions[s.expand];
+ return intro(seats()+' місць · Затишок '+comfort(),'Більший зал приваблює нових гостей. Рослини й декор додають затишку, тому гості довше чекають і краще оцінюють ресторан.')+
+ row(glyph('check'),'Зал '+width()+' × '+depth(),cost?'Новий розмір '+(width()+1)+' × '+(depth()+1)+' · +2 групи на день':'Максимальний розмір',cost?btn(level()<s.expand+2?'Рівень '+(s.expand+2):'Розширити '+money(cost),'expand',!!s.run||level()<s.expand+2):'Готово')+
+ link('Оформити зал','build')+'<h3>Техніка</h3>'+Object.entries(gear).map(([k,a])=>{
+  const have=s.gear.includes(k),rank=tier(k),max=rank>=3;
+  const desc=recipes.filter(r=>r.gear===k).map(r=>r.name).join(', ');
+  const progress='<br><b>'+['Базова модель','Покращена модель','Професійна модель'][rank-1]+' · '+rank+'/3</b><br>'+(max?'Час приготування зменшено на 40%':'Після оновлення час скоротиться на '+(rank*20)+'% від базового.');
+  const upgrade=max?'':btn('Покращити '+money(upgradeCost(k)),'upgrade:'+k,!!s.run);
+  const locked=level()<a[3];
+  const purchase=btn(locked?'Рівень '+a[3]:'Базова '+money(a[2]),'equip:'+k,locked||!!s.run)+(locked?'':btn('Покращена '+money(a[2]+upgradeCost(k)),'better:'+k,!!s.run,'soft'));
+  return row(a[1],a[0],desc+(have?progress:locked?'':'<br>Покращена модель скорочує час на 20%.'),have?upgrade+btn('Рецепти','filter:'+k,false,'soft'):purchase)
+ }).join('')
+}
+function goalsPage(){
+ return intro('Рівень '+level()+' · '+s.xp%75+' / 75 XP','Кожен обслужений гість дає 5 XP. Збирай нагороди та відкривай нові рецепти.')+missions.map(([title,get,max,prize],i)=>{
+ const got=s.goals.includes(i),v=Math.min(get(),max);
+ return row(got?glyph('check'):v===max?glyph('gift'):glyph('target'),title,got?'Виконано':v+' / '+max+'<em><i style="width:'+v/max*100+'%"></i></em>',got?'':btn((v===max?'Забрати ':'')+money(prize),'claim:'+i,v<max))}).join('')
+}
+function offerPage(){
+ const o=s.run.offer,r=recipes[o.dish],extra=shortage(r,o.n);
+ return intro('Обід для сусідів','Приготуй це замовлення самостійно або доручи кухарю. Для гостей в залі очікування може зрости.')+
+ row(r.icon,r.name+' × '+o.n,'Виручка '+o.n*o.price+' монет + 30 за готовність протягом 18 ігрових секунд.')+
+ (o.state==='open'?'<p class="note">'+r.needs.map(k=>ingredients[k][0]+' '+s.stock[k]+'/'+o.n).join(' · ')+(extra?'<br>Бракує інгредієнтів. Доставка коштує '+extra+' монет.':'')+'</p><div class="row">'+
+ (extra&&(!s.auto||s.cash<extra)?link('До комори','stock'):btn('Прийняти','accept'))+btn('Пропустити','skip',false,'soft')+'</div>':btn('Готуємо · Повернутися в зал','close'))
+}
+function reportPage(){
+ const d=s.run||s.last;
+ if(!d)return intro('Перша зміна попереду','Почни самостійно або найми працівників у «Команді». Натисни «Відкрити бістро». Після зміни тут буде звіт.')+link('План на день','event');
+ const net=d.net??(d.sales+d.tips-d.supply-d.wages-s.expenses);
+ const note=d.miss?Object.keys(d.reasons).map(k=>({'Черга':'Додай столики або найми працівника.','Замалий стіл':'Постав більший столик для компаній.','Немає продуктів':'Поповни комору або ввімкни автодокупівлю.'})[k]).join(' '):s.run?'Стеж за замовленнями й часом очікування.':'Кожна група отримала стіл! Можна розширити меню.';
+ return intro((s.run?'Зміна триває':'День '+d.day+' завершено')+' · '+(net>0?'+':'')+net+' монет',note)+
+ '<div class="stats">'+[['Гості',d.served],['Пішли',d.miss],['Досвід','+'+d.xp]].map(([k,n])=>'<div><b>'+n+'</b>'+k+'</div>').join('')+'</div>'+
+ [['Продажі',d.sales],['Чайові',d.tips],['Продукти з ринку',-(d.market??s.expenses)],['Доставка',-d.supply],['Зарплати',-d.wages],['Прибуток зміни',net]].map(([k,v])=>'<div class="bill"><span>'+k+'</span>'+money(v)+'</div>').join('')+
+ (d.takeaway||d.offer?.earned?'<p class="note">У продажах враховано замовлення з собою · '+(d.takeaway||d.offer.earned)+' монет.</p>':'')+
+ '<p class="note">Меблі, обладнання, навчання та нагороди змінюють баланс окремо від прибутку зміни.'+(d.aid?' Підтримка бістро +'+d.aid+' монет.':'')+'</p>'+
+ Object.entries(d.reasons).map(([k,v])=>'<p class="note">'+k+' · '+v+' гостей</p>').join('')+
+ '<p class="note">Бонуси дня у виручці та чайових · '+(d.extra||0)+' мон.</p><h3>Продані страви</h3>'+Object.entries(d.orders).map(([i,n])=>'<div class="bill"><span>'+recipes[i].icon+' '+recipes[i].name+'</span><b>× '+n+'</b></div>').join('')+
+ (s.history.length>1?'<h3>Прибуток за останні зміни</h3><div class="history">'+[...s.history].reverse().map(a=>'<div><b>'+a.net+'</b><i style="height:'+Math.max(3,64*Math.abs(a.net)/Math.max(1,...s.history.map(z=>Math.abs(z.net))))+'px;background:'+(a.net>=0?'#559469':'#ed8058')+'"></i>Д'+a.day+'</div>').join('')+'</div>':'')+
+ (!s.run?link('План на день '+s.day,'event'):'')
+}
+function eventPage(){
+ const e=occasions[eventId()];
+ return intro(e[2]+' '+e[0],e[1])+row(glyph('wait'),seats()+' місць', 'Підбирай столи під розмір груп і залишай вільні проходи. Змінювати зал можна між змінами.',link('Зал','build'))+
+ row(glyph('cook'),s.menu.length+' страв у меню','Група замовляє одну страву для кожного гостя. Ціни й запаси можна змінювати впродовж дня.',link('Меню','menu'))+
+ row(glyph('clock'),'Зміна з 10 до 21 години','Натисни на гостя або «Прийняти». Потім на позначений прилад і на столик для подачі. Повертайся прибрати після оплати. Кнопка «Авто» доручає ці дії персонажу. Після 21:00 команда завершує останні замовлення.')+
+ row(glyph('camera'),'Огляд залу','Перетягни для обертання й нахилу. Крути коліщатко або розведи пальці для наближення. Пересувай камеру правою кнопкою миші чи двома пальцями.')+
+ btn(s.run?'Повернутися до зміни':'Відкрити бістро','begin',false,'wide')
+}
+function optionsPage(){
+ return '<h3>Назва закладу</h3><form id="naming"><input aria-label="Назва" maxlength="19" required id="newName"><button class="btn">Готово</button></form>'+
+ row(glyph('sound'),'Звуки','Короткі сигнали під час гри.',btn(s.sound?'Увімкнено':'Вимкнено','audio'))+
+ row(glyph('save'),'Автозбереження',storageFail?'У браузері недоступне сховище.':'Прогрес зберігається в цьому браузері. Після перезавантаження зміна продовжиться автоматично.',btn('Зберегти','save',false,'soft'))+
+ link('Як грати','event')+' '+link('Завдання','goals')+'<div class="reset">'+btn('Почати спочатку','reset',false,'soft')+'</div>'
+}
+function openPanel(k){
+ if(k==='build'){closePanel();enterBuild();return}
+ $('bubble').hidden=true;
+ const old=k===activePanel?panel.querySelector('.body')?.scrollTop:0;activePanel=k;
+ panel.dataset.page=k;const pages={calendar:calendarPage,outfit:outfitPage,offer:offerPage,menu:menuPage,stock:market,staff:staffPage,report:reportPage,goals:goalsPage,grow:growPage,settings:optionsPage,event:eventPage,new:()=>intro('Почати заново?','Попередній ресторан і всі його досягнення буде видалено з цього браузера.')+btn('Лишити ресторан','close',false,'soft')+' '+btn('Почати заново','confirm')};
+ panel.innerHTML='<div class="panelhead"><h2 id="heading">'+titles[k]+'</h2>'+money(s.cash)+tiny('close','close','Закрити')+'</div><div class="body">'+pages[k]()+'</div><div id="msg" role="status"></div>';
+ if(!panel.open)panel.showModal();
+ panel.querySelector('.body').scrollTop=old||0;
+ if(k==='outfit')showOutfit();
+ if(k==='settings'){
+  $('newName').value=s.name;
+  $('naming').onsubmit=e=>{e.preventDefault();const name=$('newName').value.trim();if(name){s.name=name;closePanel();drawWorld();notifyScene();save()}};
+ }
+}
+function closePanel(){if(panel.open)panel.close();activePanel=''}
+panel.addEventListener('close',()=>{if(!panel.open)activePanel=''});
+panel.addEventListener('click',e=>{if(e.target===panel){const b=panel.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closePanel()}});
+function pay(amount){
+ if(s.cash<amount){toast('Бракує '+(amount-s.cash)+' монет');return false}
+ s.cash-=amount;return true
+}
+function transact(k,v,m){
+ const i=+v,r=recipes[i];
+ if(k==='accept')return acceptOffer();
+ if(k==='skip'&&s.run?.offer?.state==='open'){s.run.offer.state='closed';closePanel();save();return notifyScene()}
+ if(k==='relief'&&needsHelp()){
+  s.relief=s.day;s.stock.tomato+=8;s.stock.flour+=8;
+  if(!s.menu.includes(0))s.menu.push(0);
+ }else if(k==='buy'){
+  const cost=unit(v)*m;
+  if(!pay(cost))return;s.stock[v]+=m;s.expenses+=cost
+ }else if(k==='auto')s.auto=!s.auto;
+ else if(k==='price'){
+  const next=s.prices[i]+m;
+  if(next<r.cost+2||next>Math.ceil(r.price*1.5))return toast('Досягнуто межі ціни');
+  s.prices[i]=next
+ }else if(k==='toggle'){
+  if(s.menu.includes(i)&&s.menu.length===1)return toast('Залиши в меню хоча б одну страву');
+  s.menu=s.menu.includes(i)?s.menu.filter(a=>a!==i):[...s.menu,i]
+  if(!s.menu.includes(s.special))s.special=null;
+ }else if(k==='learn'){
+  if(s.learned.includes(i)||!s.gear.includes(r.gear)||level()<r.level||!pay(r.fee))return;
+  s.learned.push(i);s.menu.push(i);tone('level')
+ }else if(k==='equip'||k==='better'){
+  if(s.run||s.gear.includes(v)||level()<gear[v][3]||!pay(gear[v][2]+(k==='better'?upgradeCost(v):0)))return;if(k==='better')s.upgrades[v]=2;s.gear.push(v);drawWorld();tone('level')
+ }else if(k==='upgrade'){
+  if(s.run||!s.gear.includes(v)||tier(v)>=3||!pay(upgradeCost(v)))return;
+  s.upgrades[v]=tier(v)+1;drawWorld();tone('level')
+ }else if(k==='hire'){
+  if(s.run||s.staff.filter(a=>a.role===v).length>=(v==='clean'?1:3)||!pay(team[v][2]))return;
+  const name=['Мія','Остап','Аліса','Давид','Юля','Мирон','Емма'].find(n=>!s.staff.some(w=>w.name===n));
+  s.staff.push({role:v,name,rank:1});drawWorld()
+ }else if(k==='train'){
+  const w=s.staff[i];if(s.run||w.rank>=3||!pay(w.rank*65))return;w.rank++
+ }else if(k==='fire'){
+  if(s.run||!s.staff[i])return;s.staff.splice(i,1);
+  for(let j=i;j<s.staff.length;j++){
+   if(s.outfits[j+1])s.outfits[j]=s.outfits[j+1];else delete s.outfits[j]
+  }
+  delete s.outfits[s.staff.length];drawWorld()
+ }else if(k==='theme'){s.theme=i;drawWorld()}
+ else if(k==='expand'){
+  if(s.run||level()<s.expand+2||s.expand>=3||!pay(expansions[s.expand]))return;
+  s.expand++;fitCam(true);drawWorld();tone('level')
+ }else if(k==='claim'){
+  const [,get,max,prize]=missions[i];
+  if(get()<max||s.goals.includes(i))return;s.goals.push(i);s.cash+=prize;tone('level')
+ }else if(k==='audio'){s.sound=!s.sound;tone()}
+ else if(k==='save'){save();return toast(storageFail?'Сховище недоступне':'Ресторан збережено')}
+ else if(k==='reset')return openPanel('new');
+ else if(k==='confirm'){
+  closePanel();s=fresh();menuFilter='all';fitCam(true);save();drawWorld();notifyScene();return
+ }else return;
+ if(['price','toggle','learn'].includes(k))drawWorld();save();notifyScene();openPanel(activePanel)
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b||b.disabled)return;
+ if(b.dataset.panel&&!building)return openPanel(b.dataset.panel);
+ if(b.id==='start'){
+  $('bubble').hidden=true;
+  if(!s.run)return startDay();
+  return openPanel('report')
+
+ }
+ if(!b.dataset.act)return;
+ const [k,v,m]=b.dataset.act.split(':');
+ if(k==='close')return closePanel();
+ if(k==='duty'){
+  s.self[v]=!s.self[v];if(s.self[v])s.assist=false;
+  save();notifyScene();return openPanel('staff')
+ }
+ if(k==='person'){fitting=+v;return openPanel('outfit')}
+ if(k==='dress'){
+  const suit=outfitOf(fitting).slice();suit[+v]=+m;s.outfits[fitting]=suit;save();return openPanel('outfit')
+ }
+ if(k==='ticket')return ticketAction(+v);
+ if(k==='boost')return boostCooking();
+ if(k==='focus')return focusTable(+v);
+ if(k==='turnL'||k==='turnR')return rotateView(k==='turnL'?-.52:.52,0);
+ if(k==='assist'){
+  s.assist=!s.assist;save();notifyScene();
+  if(activePanel==='staff'&&panel.open)openPanel('staff');
+  return
+ }
+ if(k==='special'){
+  if(!s.menu.includes(+v))return;
+  s.special=+v;save();notifyScene();return openPanel('menu')
+ }
+ if(k==='filter'){menuFilter=v;openPanel('menu');panel.querySelector('.body').scrollTop=0;return}
+ if(k==='help'){
+  $('bubble').hidden=true;orderOwner(+v);return
+ }
+ if(k==='hide'){$('bubble').hidden=true;return}
+ if(k==='begin'){closePanel();if(!s.run)startDay();return notifyScene()}
+ if(k==='in'||k==='out')return zoomBy(k==='in'?1.22:1/1.22);
+ if(k==='fit')return fitCam(true);
+
+
+ if(building||k==='move')return buildAction(k,v,m);
+ transact(k,v,+m)
+});
+document.addEventListener('keydown',e=>{
+ if(panel.open||e.target.matches('input,select,textarea'))return;
+ if(building&&(e.metaKey||e.ctrlKey)&&e.code==='KeyZ'){e.preventDefault();return buildAction(e.shiftKey?'redo':'undo')}
+ if(e.metaKey||e.ctrlKey||e.altKey)return;
+ if(building&&!e.repeat){
+  if(e.code==='KeyT')return togglePlan();
+  if(choice&&['KeyQ','KeyR'].includes(e.code))return buildAction(e.code==='KeyQ'?'rotate':'rotateR')
+ }
+ if(e.key==='Home')fitCam(true);
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight')rotateView(e.key==='ArrowLeft'?-.11:.11,0);
+ if(e.key==='ArrowDown'||e.key==='ArrowUp')rotateView(0,e.key==='ArrowDown'?-.065:.065);
+ if(e.key==='+'||e.key==='-')zoomBy(e.key==='+'?1.12:1/1.12);
+ if(e.key==='Escape'){
+  if(choice)buildAction('cancel');else if(building)leaveBuild();else $('bubble').hidden=true;
+ }
+
+});
+window.addEventListener('pagehide',save);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else previous=performance.now()});
+let lastPanelState='',previous=performance.now(),lastSave=0,lastFrame=0;
+function loop(now){
+ const dt=Math.max(0,Math.min(2,(now-previous)/1000));previous=now;
+ if(s.run&&!document.hidden){
+  readDrive();const total=dt;
+  for(let t=0;t<total&&s.run;t+=.05)tick(Math.min(.05,total-t));
+  if(now-lastFrame>130||!s.run){
+   notifyScene();lastFrame=now;
+   if(panel.open&&s.run){
+    const cash=panel.querySelector('.panelhead .price');
+    if(cash&&cash.textContent!==String(s.cash))cash.outerHTML=money(s.cash);
+    if(activePanel==='offer'&&['done','closed'].includes(s.run.offer?.state)){closePanel();toast(s.run.offer.state==='done'?'Замовлення готове':'Час на прийняття замовлення минув')}
+    const state=JSON.stringify([activePanel,s.run.sales,s.run.tips,s.run.miss,s.stock,s.run.offer?.state,s.goals,s.xp]);
+    if(state!==lastPanelState&&['report','stock','menu','goals','offer'].includes(activePanel)){
+     lastPanelState=state;openPanel(activePanel)
+    }
+   }
+  }
+  if(now-lastSave>1300){save();lastSave=now}
+ }
+ animateWorld(now);
+ requestAnimationFrame(loop)
+}
+drawWorld();notifyScene();requestAnimationFrame(loop);
+document.fonts.ready.then(()=>{baseKey=null;drawWorld()});

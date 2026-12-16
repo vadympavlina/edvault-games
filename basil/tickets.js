@@ -1,0 +1,92 @@
+const stages={
+ ask:['Прийняти','tag'],take:['Приймаємо','wait'],pickup:['Забираємо','wait'],tray:['Подати','wait'],walk:['До столу','clock'],order:['Готувати','cook'],cook:['Готується','cook'],ready:['Забрати','tag'],
+ serve:['Подаємо','wait'],eat:['Смакують','check'],dirty:['Прибрати','clean'],clear:['Прибирання','clean']
+};
+let inspected=null;
+const tableNumber=id=>1+s.pieces.filter(capacity).findIndex(t=>t.id===id);
+function updateTickets(){
+ const d=s.run;
+ $('task').hidden=!building&&!!d;
+ const list=(d?.parties||[]).filter(p=>p.table&&stages[p.phase]);
+ $('orders').hidden=!list.length;
+ const keys=new Set(),task=manual(d)&&suggest(d);
+ for(const p of list){
+  const key='ord'+p.id,t=tableNumber(p.table),r=recipes[p.dish],stage=stages[p.phase],clean=['clear','dirty'].includes(p.phase);
+  keys.add(key);
+  let button=$(key);
+  if(!button){
+   button=document.createElement('button');button.id=key;button.dataset.act='ticket:'+p.id;
+   $('orders').append(button);
+   const tag=document.createElement('button');tag.id=key+'tag';tag.dataset.act=button.dataset.act;tag.dataset.table=p.table;
+   $('tags').append(tag)
+  }
+  const tag=$(key+'tag');
+  if(button.dataset.phase!==p.phase){
+   button.dataset.phase=p.phase;tag.dataset.phase=p.phase;
+   button.innerHTML='<span class="dish">'+(clean?glyph(stage[1]):r.icon)+'</span><div><small>Столик №'+t+'</small><strong>'+(clean?'Звільнити стіл':r.name+' ×'+p.n)+'</strong><span>'+stage[0]+'</span></div><em><i></i></em>';
+   tag.innerHTML='<b>№'+t+'</b> '+(['ask','ready','dirty','clear','eat'].includes(p.phase)?glyph(stage[1]):r.icon+' ×'+p.n);
+   tag.setAttribute('aria-label','Столик '+t+', '+r.name+', '+p.n+', '+stage[0]);tag.title='Стіл '+t+' · '+r.name+' ×'+p.n+' · '+stage[0]
+  }
+  if(p.phase==='cook')button.querySelector('i').style.width=Math.round(p.progress*100)+'%';
+  button.classList.toggle('selected',task===p||!$('bubble').hidden&&inspected===p.table);
+  tag.classList.toggle('current',task===p&&!['order','cook','ready','pickup'].includes(p.phase))
+ }
+ for(const b of [...$('orders').children])if(!keys.has(b.id)){$(b.id+'tag').remove();b.remove()}
+ if(!$('bubble').hidden&&inspected){
+  const piece=s.pieces.find(p=>p.id===inspected);
+  if(piece)inspect(piece);else $('bubble').hidden=true
+ }
+}
+function projectTickets(){
+ const taken=[];
+ if(!$('waypoint').hidden){
+  const r=$('waypoint').getBoundingClientRect();
+  taken.push([r.left+r.width/2,r.bottom])
+ }
+ for(const tag of $('tags').children){
+  const p=s.pieces.find(t=>t.id===Number(tag.dataset.table));if(!p)continue;
+  let [x,y]=screenAt(p.x+.5,1.37,p.y+.5);
+  const width=compact()?74:90;
+  x=Math.round(x);y=Math.round(y);
+  for(let i=0;i<taken.length;i++){
+   if(Math.abs(x-taken[i][0])<width&&Math.abs(y-taken[i][1])<36){y=taken[i][1]-36;i=-1}
+  }
+  tag.hidden=x<rail()+width/2||x>W-width/2||y<(compact()?240:98)||y>H-(compact()?165:84);
+  if(tag.hidden)continue;
+  taken.push([x,y]);tag.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-100%)'
+ }
+ return taken
+}
+
+function ownerPanel(){
+ const d=s.run,w=getOwner(d),play=manual(d);
+ $('owner').hidden=!w;$('stick').hidden=!play;
+ if(!w)return;
+ const p=suggest(d),n=serviceStep(p),r=p&&recipes[p.dish],spot=p?serviceHint(p):'';
+ let headline='Чекаємо гостей',note=compact()?'Ходи джойстиком або дотиком':'WASD · E для дії',act='';
+ if(!play){
+  headline=d.t>=66?'Завершуємо зміну':'Автоматична робота';note='Обслужено гостей · '+d.served
+ }else if(p){
+  const toKitchen=['order','cook','ready','pickup'].includes(p.phase),cooking=w.action==='cook'&&!w.path.length;
+  note=spot+' · '+r.name+' ×'+p.n;
+  headline=toKitchen?gear[r.gear][0]:p.phase==='tray'?'На таці':spot;
+  if(!w.job){
+   act=btn(commands[p.phase],'help:'+p.id);
+   if(p.phase==='order'||p.phase==='ready')headline=gear[r.gear][0]+' · '+spot;
+   if(p.phase==='tray')headline='На таці · '+spot
+  }else{
+   headline=w.path.length?(toKitchen?'До кухні · '+gear[r.gear][0]:'Іду до столу №'+tableNumber(p.table)):stages[p.phase]?.[0]||spot;
+   if(cooking){
+    headline='Готується · '+gear[r.gear][0];
+    if(!p.boosted)act=btn(boostName(r),'boost')
+   }
+  }
+  note=r.name+' ×'+p.n+(toKitchen&&!headline.includes(spot)?' · '+spot:'')
+ }else if(d.parties.some(a=>a.phase==='eat')){
+  headline='Гості смакують';note='Потім прибери столик'
+ }else if(w.action==='walk'||w.action==='move'){
+  headline='У залі';note='Підійди до столика'
+ }
+ const steps=play&&p?'<div class="sequence">'+[1,2,3,4].map(i=>'<i class="'+(i<=n?'on':'')+'"></i>').join('')+'</div>':'';
+ write('owner','<div class="ownerAction">'+(r?r.icon:glyph('owner'))+'<div><strong>'+headline+'</strong><small>'+note+'</small>'+steps+'</div></div>'+act+btn(play?'Авто':'Вручну','assist',d.t>=66,'soft'));
+}

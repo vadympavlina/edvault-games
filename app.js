@@ -29,7 +29,11 @@ const paths = {
 const icon = id => `<svg class="ic i-${id}" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[id]}"/></svg>`;
 const categories = {all:'Усі ігри', pair:'На двох', race:'Перегони', arcade:'Аркади', brain:'Логічні', sport:'Спорт', sim:'Симулятори', adventure:'Пригоди', learn:'Навчальні'};
 const normalize=text=>text.toLowerCase().replace(/[’ʼ']/g,'');
-const games = [];
+const games = [{
+ title:'Базилік',cat:'sim',url:'basil/',cover:'basil/cover.webp',banner:'basil/banner.webp',
+ badge:'Нова гра',keywords:'бістро ресторан кухня кафе їжа дизайн меблі basil',
+ desc:'Облаштуй затишне бістро, готуй для гостей і збирай команду. Від першого столика до власного ресторану.'
+}];
 const featured = games.filter(g=>g.banner&&g.url);
 const playable = games.filter(g=>g.url);
 games.forEach((g,id)=>{
@@ -94,7 +98,7 @@ $('profile').onclick=()=>modal(`<div class="detail-body about"><h2 id="gameTitle
  ${['heart','recent'].map(k=>`<button class="entry" data-page="${k}">${icon(k)}${labels[k]}<i>${saved[k].length}</i>${icon('right')}</button>`).join('')}
  <p class="hint">Аватар, обране й історія зберігаються у цьому браузері.</p></div>`);
 $('about').onclick=()=>modal(`<div class="detail-body about"><h2 id="gameTitle">Edvault Games</h2>
-<p>Каталог браузерних ігор українською мовою. Готуємо перші ігри для Edvault Games.</p></div>`);
+<p>Каталог браузерних ігор українською мовою. Відкривай ігри на комп’ютері й телефоні та додавай улюблені до своєї бібліотеки.</p></div>`);
 const navButton=(key,title=labels[key],symbol=key)=>`<button data-page="${key}" aria-pressed="${!term&&view===key}" style="--tone:${color[key]||'currentColor'}">${icon(symbol)}<span>${title}</span>${key==='heart'&&saved.heart.length?`<i>${saved.heart.length}</i>`:''}</button>`;
 function menu(){
  $('tabs').innerHTML=['home','heart','recent'].map(k=>navButton(k)).join('');
@@ -188,8 +192,8 @@ function results(){
  const title=`<div class="section-title"><button class="prev" data-page="home" aria-label="На головну">${icon('back')}</button><h2>${heading}</h2><span class="count">${list.length}</span>
  <div class="views">${['grid','list'].map(k=>`<button data-view="${k}" aria-label="${k==='list'?'Список':'Плитка'}" aria-pressed="${layout===k}">${icon(k==='grid'?'all':'list')}</button>`).join('')}</div></div>`;
  if(!list.length){
-   const empty=term?'Нічого не знайдено':view==='heart'?'Збережи улюблені ігри':'Тут з’являться нещодавні ігри';
-   const hint=term?'Спробуй іншу назву або жанр.':view==='heart'?'Натисни сердечко на обкладинці гри.':'Відкрий будь-яку картку, щоб повернутися до неї пізніше.';
+   const empty=term?'Нічого не знайдено':view==='heart'?'Збережи улюблені ігри':view==='recent'?'Тут з’являться нещодавні ігри':'У цій категорії поки немає ігор';
+   const hint=term?'Спробуй іншу назву або жанр.':view==='heart'?'Натисни сердечко на обкладинці гри.':view==='recent'?'Відкрий будь-яку картку, щоб повернутися до неї пізніше.':'Спробуй іншу категорію або переглянь усі ігри.';
    return title+`<div class="empty">${icon(term?'search':view)}<h2>${empty}</h2><p>${hint}</p><button class="play" data-page="all">До всіх ігор</button></div>`;
  }
  return title+`<div class="catalog ${layout}">${list.map(card).join('')}</div>`;
@@ -254,6 +258,7 @@ document.addEventListener('click',e=>{
  if(d.view){layout=d.view;render();document.querySelector('[data-view="'+layout+'"]').focus({preventScroll:true});return;}
  if(d.step){
    const node=b.closest('.shelf').querySelector('.strip');
+   if(node.children.length<2)return;
    const step=node.children[1].offsetLeft-node.children[0].offsetLeft;
    node.scrollBy({left:+d.step*step*Math.max(1,Math.round(node.clientWidth/step)),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
  }
