@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080f12">
+<title>Нічна зміна · Edvault Games</title>
+<meta name="description" content="Ніч у музеї «Орбіта». Перемикайся між п’ятьма камерами, знаходь аномалії та дочекайся світанку.">
+<link rel="canonical" href="https://games.edvault.online/night-shift/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="uk_UA">
+<meta property="og:site_name" content="Edvault Games">
+<meta property="og:title" content="Нічна зміна · Edvault Games">
+<meta property="og:description" content="У музеї «Орбіта» оживають експонати. П’ять камер, 60 аномалій і одна ніч до світанку.">
+<meta property="og:url" content="https://games.edvault.online/night-shift/">
+<meta property="og:image" content="https://games.edvault.online/night-shift/cover.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Нічна зміна. Тиранозавр із палаючим оком у місячному світлі.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Нічна зміна · Edvault Games">
+<meta name="twitter:description" content="Стеж за камерами музею та знайди 60 аномалій.">
+<meta name="twitter:image" content="https://games.edvault.online/night-shift/cover.png">
+<link rel="icon" href="emblem.svg">
+<link rel="stylesheet" href="night.css">
+<link rel="preload" as="image" href="art/hall.webp">
+<script defer src="shift.js"></script>
+<script defer src="effects.js"></script>
+<script defer src="game.js"></script>
+<script async src="../basil/three.min.js"></script>
+</head>
+<body>
+<div id="panorama" aria-hidden="true"><img id="vista" src="art/hall.webp" alt=""><div class="air"></div></div>
+<header>
+ <a class="brand" href="../" aria-label="До каталогу Edvault Games"><img src="../assets/logo.svg" alt="">Edvault <span>Games</span></a>
+ <div class="station"><img src="emblem.svg" alt="">Нічна зміна</div>
+ <div id="progress" hidden></div>
+ <div id="watch"><i data-icon="moon"></i><time>00:00</time><span><b></b></span>06:00</div>
+ <nav>
+  <button data-act="journal" class="word"><i data-icon="book"></i><span>Знахідки</span><small id="found">0 / 60</small></button>
+  <button data-act="help" class="word" aria-label="Як грати"><i data-icon="help"></i><span>Як грати</span></button>
+  <button data-act="sound" aria-label="Звук"></button>
+  <button data-act="full" aria-label="На весь екран"><i data-icon="full"></i></button>
+  <button data-act="pause" aria-label="Пауза"><i data-icon="pause"></i></button>
+ </nav>
+</header>
+<main>
+ <section id="intro">
+  <div class="kicker"><img src="emblem.svg" alt="">Музей «Орбіта»</div>
+  <h1>Нічна<br><em>зміна</em></h1>
+  <p>Стеж за камерами, знаходь аномалії та протримайся до <strong>06:00</strong>.</p>
+  <div class="launch">
+   <button class="primary" data-act="start"><i data-icon="play"></i>Почати зміну</button>
+   <button data-act="level" id="level"></button>
+  </div>
+ </section>
+ <div class="record"><span class="led"></span>REC <b></b><span id="code">CAM 01</span></div>
+ <section id="panel">
+  <div class="meta"><strong id="name"></strong><span id="count"></span></div>
+  <div id="monitor" tabindex="0" role="application" aria-label="Зображення камери. Натисни на аномалію.">
+   <div id="lens">
+    <img id="photo" src="art/hall.webp" draggable="false" alt="">
+    <div class="air"></div><div id="glow"></div>
+    <canvas id="effect" width="1672" height="941"></canvas>
+    <div id="mesh"></div>
+    <div id="mark" hidden></div>
+   </div>
+   <div id="focus" hidden></div><div class="frame"></div><span id="ref">Архів · 00:00</span>
+   <div id="feedback" role="status" hidden></div>
+  </div>
+  <div id="message" role="status"></div>
+  <div class="tools">
+   <button data-act="compare" aria-pressed="false"><i data-icon="copy"></i><span>Звірити</span><kbd>Пробіл</kbd></button>
+   <button data-act="zoom" aria-pressed="false"><i data-icon="zoom"></i>Наблизити</button>
+   <button data-act="hint"><i data-icon="bulb"></i><span>Підказка</span></button>
+  </div>
+ </section>
+ <section id="cameras" aria-label="Вибір камери">
+  <div class="label"><i data-icon="camera"></i>Камери <span id="status">5 / 5</span><b></b><small>Перемикай стрілками <kbd>←</kbd><kbd>→</kbd></small></div>
+  <div id="list"></div>
+ </section>
+</main>
+<dialog id="dialog" aria-labelledby="heading"></dialog>
+<noscript>Для цієї гри потрібен JavaScript.</noscript>
+</body>
+</html>

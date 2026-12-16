@@ -12,6 +12,7 @@ try{
   const act=code=>click('[data-action="'+code+'"]');
   const shot=async name=>{if(process.env.SHOT){await p.waitForTimeout(480);await p.screenshot({path:process.env.SHOT+name+(touch?'-mobile':'-desktop')+'.png'})}};
   await p.goto(url);
+  await click('.slide-nav [aria-label="Котомісто 2048"]');
   await p.waitForSelector('.hero [data-play="1"]');
   await shot('Catalog');
   if(!touch){
