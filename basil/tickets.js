@@ -1,13 +1,31 @@
 const stages={
- ask:['Прийняти','tag'],take:['Приймаємо','wait'],pickup:['Забираємо','wait'],tray:['Подати','wait'],walk:['До столу','clock'],order:['Готувати','cook'],cook:['Готується','cook'],ready:['Забрати','tag'],
+ ask:['Прийняти','tag'],take:['Приймаємо','wait'],pickup:['Забираємо','wait'],tray:['Подати','wait'],order:['Готувати','cook'],cook:['Готується','cook'],ready:['Забрати','tag'],
  serve:['Подаємо','wait'],eat:['Смакують','check'],dirty:['Прибрати','clean'],clear:['Прибирання','clean']
 };
+// Якщо GPU відстає від симуляції, не показуємо страву поверх кадру
+// з гостями у проході. Цей прапорець не блокує роботу команди у фоні.
+const seatedParties=new WeakSet();
+const orderVisible=p=>!!p?.table&&p.dish!=null&&!!stages[p.phase]&&(p.settling==null||seatedParties.has(p));
+function revealOrders(){
+ if(!s.run)return;
+ let changed=false;
+ for(const p of s.run.parties){
+  if(!p.table||p.settling==null||seatedParties.has(p)||!stages[p.phase])continue;
+  let ready=true;
+  if(p.phase!=='dirty'&&p.phase!=='clear')for(let j=0;j<p.n;j++){
+   const a=people.get('p'+p.id+'-'+j);
+   if(!a?.fixed||Math.abs(a.root.position.x-a.x)+Math.abs(a.root.position.z-a.z)>.045||a.legs[0].rotation.x> -1.25){ready=false;break}
+  }
+  if(ready){seatedParties.add(p);changed=true}
+ }
+ if(changed){updateTickets();ownerPanel()}
+}
 let inspected=null;
 const tableNumber=id=>s.run?shiftFloor().numbers.get(id):1+s.pieces.filter(capacity).findIndex(t=>t.id===id);
 function updateTickets(){
  const d=s.run;
  $('task').hidden=!building&&!!d;
- const list=(d?.parties||[]).filter(p=>p.table&&stages[p.phase]);
+ const list=(d?.parties||[]).filter(orderVisible);
  $('orders').hidden=!list.length;
  const keys=new Set(),task=manual(d)&&suggest(d);
  for(const p of list){
@@ -97,6 +115,9 @@ function ownerPanel(){
   note=r.name+' ×'+p.n+(toKitchen&&!headline.includes(spot)?' · '+spot:'')
  }else if(d.parties.some(a=>a.phase==='eat')){
   headline=d.parties.find(a=>a.phase==='eat').n===1?'Гість смакує':'Гості смакують';note='Потім прибери столик'
+ }else if(d.parties.some(a=>a.phase==='choose'||a.phase==='seating'||a.phase==='walk')){
+  headline=d.parties.some(a=>a.phase==='choose')?'Гості обирають страву':'Гості сідають за стіл';
+  note='Дочекайся дзвіночка біля столика'
  }else if(w.action==='walk'||w.action==='move'){
   headline='У залі';note='Підійди до столика'
  }

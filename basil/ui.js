@@ -1,4 +1,4 @@
-const ico={sell:'M3 6h18M9 6V3h6v3M5 6l1 14h12l1-14m-9 4v6m4-6v6',copy:'M9 9h12v12H9zM5 15H3V3h12v2',
+const ico={overhead:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',sell:'M3 6h18M9 6V3h6v3M5 6l1 14h12l1-14m-9 4v6m4-6v6',copy:'M9 9h12v12H9zM5 15H3V3h12v2',
  gear:'M9 4l1-2h4l1 2 3 1 2-.2 2 4-2 2v2l2 2-2 4-2-.2-3 1-1 2h-4l-1-2-3-1-2 .2-2-4 2-2v-2L2 9l2-4 2 .2ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
  play:'M7 4L20 12 7 20Z',left:'M19 12H5l6-6m-6 6 6 6',plus:'M5 12h14m-7-7v14',minus:'M5 12h14',
  close:'M6 6l12 12M6 18 18 6',fit:'M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M9 12h6',
@@ -21,7 +21,8 @@ const tiny=(name,k,label)=>`<button data-act="${name}" title="${label}" aria-lab
 const titles={equipment:'Техніка й зал',guests:'Книга гостей',promo:'Акції',branch:'Мої заклади',calendar:'Події та свята',outfit:'Гардероб',offer:'Замовлення з собою',goals:'Завдання',event:'План на день',settings:'Моє бістро',new:'Нова гра',team:'Команда',...Object.fromEntries(Object.entries(toolData).map(([k,v])=>[k,v[0]]))};
 $('settings').innerHTML=icon('gear');
 $('tools').innerHTML=Object.keys(toolData).map(k=>`<button data-panel="${k}">${toolIcon(k)}${toolData[k][0]}</button>`).join('');
-$('zoom').innerHTML=tiny('in','plus','Наблизити')+tiny('fit','fit','Показати весь зал')+tiny('out','minus','Віддалити')+tiny('turnL','rotate','Обернути ліворуч')+tiny('turnR','rotate','Обернути праворуч');
+$('zoom').innerHTML=tiny('in','plus','Наблизити')+tiny('fit','fit','Показати весь зал')+tiny('out','minus','Віддалити')+tiny('turnL','rotate','Обернути ліворуч')+tiny('turnR','rotate','Обернути праворуч')+tiny('overhead','overhead','Огляд згори (T)');
+setOverview(null);
 const panel=$('panel'),welcome=$('welcome'),bistroName=$('bistroName');
 const ideas=['Базилік','Тепла тарілка','М’ята','Добрий ранок','Сіль і сонце','У затінку','Сусіди','Материнка','Помідорчик','Зелений двір'];
 function previewName(){
@@ -120,9 +121,9 @@ function notifyScene(){
 function inspect(p){
  inspected=p.id;
  const g=s.run?.parties.find(a=>a.table===p.id);
- const detail=g?.phase==='cook'&&getOwner(s.run)?.job===g.id?'Ти готуєш страву':g?({ask:'Прийми замовлення',take:'Приймаємо замовлення',tray:'Страва на таці',pickup:'На видачі',walk:'Гості йдуть до столу',order:'Замовлення на кухні',cook:'Кухар готує',ready:'Готово до подачі',serve:'Офіціант несе страву',eat:'Гості смакують',dirty:'Потрібно прибрати',clear:'Прибирання'})[g.phase]:'Вільний';
+ const detail=g?.settling!=null&&stages[g.phase]&&!orderVisible(g)?'Гості обирають страву':g?.phase==='cook'&&getOwner(s.run)?.job===g.id?'Ти готуєш страву':g?({ask:'Прийми замовлення',take:'Приймаємо замовлення',tray:'Страва на таці',pickup:'На видачі',walk:'Гості йдуть до столу',seating:'Гості сідають',choose:'Гості обирають страву',order:'Замовлення на кухні',cook:'Кухар готує',ready:'Готово до подачі',serve:'Офіціант несе страву',eat:'Гості смакують',dirty:'Потрібно прибрати',clear:'Прибирання'})[g.phase]:'Вільний';
  const box=$('bubble');box.hidden=false;
- write('bubble',tiny('hide','close','Закрити')+'<b>'+(capacity(p)?'Столик №'+tableNumber(p.id):pieces[p.type][0])+'</b><p>'+(capacity(p)?detail:'Затишок +'+pieces[p.type][3])+(g?'<br>'+recipes[g.dish].icon+' '+recipes[g.dish].name+' × '+g.n:'')+'</p>'+(!s.run&&toolOpen('build')?btn('Переставити','move:'+p.id):g&&commands[g.phase]&&getOwner(s.run)?btn(commands[g.phase],'help:'+g.id,!!getOwner(s.run).job):''))
+ write('bubble',tiny('hide','close','Закрити')+'<b>'+(capacity(p)?'Столик №'+tableNumber(p.id):pieces[p.type][0])+'</b><p>'+(capacity(p)?detail:'Затишок +'+pieces[p.type][3])+(orderVisible(g)?'<br>'+recipes[g.dish].icon+' '+recipes[g.dish].name+' × '+g.n:'')+'</p>'+(!s.run&&toolOpen('build')?btn('Переставити','move:'+p.id):orderVisible(g)&&commands[g.phase]&&getOwner(s.run)?btn(commands[g.phase],'help:'+g.id,!!getOwner(s.run).job):''))
 }
 function row(em,title,copy,act='',cls=''){
  return '<article class="entry '+cls+'"><div class="pic">'+em+'</div><div class="details"><strong>'+title+'</strong><p>'+copy+'</p></div><div class="end">'+act+'</div></article>'
@@ -359,7 +360,7 @@ document.addEventListener('click',e=>{
  if(k==='ticket')return ticketAction(+v);
  if(k==='boost')return boostCooking();
  if(k==='focus')return focusTable(+v);
- if(k==='turnL'||k==='turnR')return rotateView(k==='turnL'?-.52:.52,0);
+ if(k==='turnL'||k==='turnR')return steerCamera(1,k==='turnL'?-.52:.52,0);
  if(k==='assist'){
   s.assist=!s.assist;save();notifyScene();
   if(activePanel==='staff'&&panel.open)openPanel('staff');
@@ -379,8 +380,9 @@ document.addEventListener('click',e=>{
  }
  if(k==='hide'){$('bubble').hidden=true;return}
  if(k==='begin'){closePanel();if(!s.run)startDay();return notifyScene()}
- if(k==='in'||k==='out')return zoomBy(k==='in'?1.22:1/1.22);
+ if(k==='in'||k==='out')return steerCamera(k==='in'?1.22:1/1.22);
  if(k==='fit')return fitCam(true);
+ if(k==='overhead'&&!building)return toggleOverview();
 
 
  if(building||k==='move')return buildAction(k,v,m);
@@ -394,10 +396,11 @@ document.addEventListener('keydown',e=>{
   if(e.code==='KeyT')return togglePlan();
   if(choice&&['KeyQ','KeyR'].includes(e.code))return buildAction(e.code==='KeyQ'?'rotate':'rotateR')
  }
+ if(!building&&!e.repeat&&e.code==='KeyT')return toggleOverview();
  if(e.key==='Home')fitCam(true);
- if(e.key==='ArrowLeft'||e.key==='ArrowRight')rotateView(e.key==='ArrowLeft'?-.11:.11,0);
- if(e.key==='ArrowDown'||e.key==='ArrowUp')rotateView(0,e.key==='ArrowDown'?-.065:.065);
- if(e.key==='+'||e.key==='-')zoomBy(e.key==='+'?1.12:1/1.12);
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight')steerCamera(1,e.key==='ArrowLeft'?-.11:.11,0);
+ if(e.key==='ArrowDown'||e.key==='ArrowUp')steerCamera(1,0,e.key==='ArrowDown'?-.065:.065);
+ if(e.key==='+'||e.key==='-')steerCamera(e.key==='+'?1.12:1/1.12);
  if(e.key==='Escape'){
   if(choice)buildAction('cancel');else if(building)leaveBuild();else $('bubble').hidden=true;
  }

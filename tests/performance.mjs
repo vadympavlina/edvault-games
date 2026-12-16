@@ -16,8 +16,9 @@ try{
   save()
  });
  await p.reload();
- await p.waitForFunction(()=>lastRender>0);
- await p.waitForTimeout(750);
+ // Перше завантаження шрифтів може потребувати повторної побудови вивісок.
+ await p.evaluate(async()=>{await document.fonts.ready});
+ await p.waitForFunction(()=>lastRender>0&&!!hall&&!worldPending);
  const result=await p.evaluate(async()=>{
   const results={calls:renderer.info.render.calls,triangles:renderer.info.render.triangles};
   const frames=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -85,7 +86,10 @@ try{
   check(s.run.t>t&&lastCard.isConnected&&lastCard.querySelector('.needs span').classList.contains('low'),'Робота зміни під меню');
   check(+$('cash').textContent===s.cash&&+panel.querySelector('.panelhead .price').textContent===s.cash,'Баланс');
   for(let i=0;s.run&&i<24000;i++)tick(.05);
-  check(!s.run&&activePanel==='report'&&s.day===34&&worldPending&&oldHall===hall,'Завершення зміни під меню');
+  check(!s.run&&s.day===34,'Завершення зміни під меню');
+  check(activePanel==='report','Звіт наприкінці зміни');
+  check(worldPending,'Оновлення залу має зачекати закриття звіту');
+  check(oldHall===hall,'Геометрія залу під меню і звітом має зберегтися');
   results.renders=renders;
   closePanel();
   return results

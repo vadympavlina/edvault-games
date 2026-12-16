@@ -63,13 +63,13 @@ function cityCar(color){
 }
 const movingCars=[cityCar('#f5a934'),cityCar('#508793')];
 let walkers;
-const quietStreet=matchMedia('(prefers-reduced-motion: reduce)');
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const drops=new T.BufferGeometry(),rainPositions=new Float32Array(240*6);
 drops.setAttribute('position',new T.BufferAttribute(rainPositions,3));
 const rain=new T.LineSegments(drops,new T.LineBasicMaterial({transparent:true,opacity:.62,color:'#e5faff'}));
 rain.frustumCulled=false;moving.add(rain);
 function animateStreet(now){
- const t=now/1000,w=width(),h=depth(),still=building||quietStreet.matches;
+ const t=now/1000,w=width(),h=depth(),still=building||reducedMotion.matches;
  walkers??=[3,8,11].map(n=>{
   const a=character(cast,n,null);prepareRig(a);return a
  });

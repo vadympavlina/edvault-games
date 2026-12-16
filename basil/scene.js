@@ -17,7 +17,28 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;rende
 const fill=new T.DirectionalLight('#c8efff',.75);fill.position.set(-6,5,-6);world.add(fill);
 let groves=[],idleStaff=[],district,garlands,hall,back,left,decor,grid,preview,baseKey,decorKey,hoverCell;
 let yaw=.635,elev=.61,zoom=1,offsetX=0,offsetZ=0,scale3=1,W=0,H=0,dirtyFrame=true,focus=null;
-let planView=null,viewVersion=0;
+let planView=null,viewVersion=0,hallVersion=0,viewPivotX=0,viewPivotY=0;
+const gesture={spin:0,tilt:0,panX:0,panY:0,scale:1,x:0,y:0};
+let glide=null,previousView=null;
+function setOverview(view){
+ previousView=view;
+ const b=$('zoom').querySelector('[data-act=overhead]');
+ b.setAttribute('aria-pressed',String(!!view));
+ b.title=view?'Повернути ракурс (T)':'Огляд згори (T)';b.setAttribute('aria-label',b.title)
+}
+function toggleOverview(){
+ stopCamera();
+ const restore=previousView;
+ setOverview(restore?null:{yaw,elev,zoom,offsetX,offsetZ});
+ const target=restore||{yaw:0,elev:1.18,zoom:1,offsetX:0,offsetZ:0};
+ const angle=target.yaw-yaw;
+ glide={...target,yaw:yaw+Math.atan2(Math.sin(angle),Math.cos(angle)),overview:true};
+ dirtyFrame=true
+}
+function stopCamera(){
+ focus=glide=null;
+ gesture.spin=gesture.tilt=gesture.panX=gesture.panY=0;gesture.scale=1
+}
 let resolution=1,slowFrames=0,fastFrames=0,resizePending=false,resumeRendering=true;
 const compact=()=>W<720&&W<H,sideStudio=()=>building&&W>=880&&H>555,rail=()=>sideStudio()?366:s.run&&!building&&!compact()&&W>=720?(W<=940?176:202):0;
 function updateCamera(){
@@ -33,6 +54,7 @@ function updateCamera(){
  }
  const gutter=sideStudio()?72:landscapeEdit?168:0;
  scale3=Math.max(building?8:14,Math.min((W-rail()-gutter)/(Math.abs(cs)*w+Math.abs(sn)*h+.56),(H-top-bottom)/(high-low+.34)))*zoom;
+ viewPivotX=(W+rail()-(sideStudio()?gutter:0))*.5;viewPivotY=(H+top-bottom)*.5;
  const center=v3(w/2+offsetX,0,h/2+offsetZ);
  camera.position.copy(center).addScaledVector(v3(sn*ce,se,cs*ce),32);
  camera.lookAt(center);
@@ -59,7 +81,7 @@ function syncViewButton(){
  b.querySelector('span').textContent=planView?'У 3D':'Згори'
 }
 function togglePlan(){
- clearPreview();focus=null;
+ clearPreview();stopCamera();
  if(planView){
   ({yaw,elev,zoom,offsetX,offsetZ}=planView);planView=null
  }else{
@@ -70,38 +92,76 @@ function togglePlan(){
 }
 function fitCam(reset){
  if(building)clearPreview();
- focus=null;offsetX=offsetZ=0;zoom=1;
+ stopCamera();if(previousView)setOverview(null);
+ offsetX=offsetZ=0;zoom=1;
  if(reset){planView=null;syncViewButton();yaw=.635;elev=.61;$('bubble').hidden=true}
  updateCamera()
 }
-function zoomBy(f,x,y){
+// Для ортографічної камери точку під курсором можна втримати точно,
+// без повторної проєкції сцени чи двох перетинів променя з підлогою.
+function zoomBy(f,x=viewPivotX,y=viewPivotY,dx=0,dy=0){
  if(building)clearPreview();
  focus=null;
- const before=x!=null?floorPoint(x,y):null;
- zoom=clamp(zoom*f,.73,5.2);
- updateCamera();
- if(before){
-  const after=floorPoint(x,y);
-  if(after)shiftView(before.x-after.x,before.z-after.z)
- }
-}
-function shiftView(x,z){
- offsetX=clamp(offsetX+x,-width()*.55,width()*.55);
- offsetZ=clamp(offsetZ+z,-depth()*.55,depth()*.55);
- updateCamera()
+ const next=clamp(zoom*f,.73,5.2),ratio=zoom/next;
+ if(next===zoom&&!dx&&!dy)return;
+ zoom=next;
+ pan((x-viewPivotX)*(ratio-1)+dx*ratio,(y-viewPivotY)*(ratio-1)+dy*ratio)
 }
 function pan(dx,dy){
  const sn=Math.sin(yaw),cs=Math.cos(yaw),v=dy/Math.sin(elev);
- shiftView(-(cs*dx+sn*v)/scale3,(sn*dx-cs*v)/scale3)
+ offsetX=clamp(offsetX-(cs*dx+sn*v)/scale3,-width()*.55,width()*.55);
+ offsetZ=clamp(offsetZ+(sn*dx-cs*v)/scale3,-depth()*.55,depth()*.55);
+ updateCamera()
 }
 function rotateView(x,y){
+ if(previousView)setOverview(null);
  if(planView){planView=null;elev=1.14;syncViewButton()}
  if(building)clearPreview();
  focus=null;yaw+=x;elev=clamp(elev+y,.325,1.39);updateCamera()
 }
+// Колесо, клавіші й кнопки задають ціль. Жест пальцями або перетягування
+// безпосередньо керують камерою, без інерції після відпускання.
+function steerCamera(f=1,spin=0,tilt=0,x=viewPivotX,y=viewPivotY){
+ focus=null;
+ if(glide?.overview)glide=null;
+ if(reducedMotion.matches||building){
+  if(f!==1)zoomBy(f,x,y);
+  if(spin||tilt)rotateView(spin,tilt);
+  return
+ }
+ const goal=glide??={zoom,yaw,elev};
+ goal.zoom=clamp(goal.zoom*f,.73,5.2);
+ goal.yaw+=spin;goal.elev=clamp(goal.elev+tilt,.325,1.39);
+ if(f!==1){goal.x=x;goal.y=y}
+ dirtyFrame=true
+}
+function applyGesture(){
+ const g=gesture;
+ if(g.spin||g.tilt)rotateView(g.spin,g.tilt);
+ if(g.scale!==1||g.panX||g.panY)zoomBy(g.scale,g.x,g.y,g.panX,g.panY);
+ g.spin=g.tilt=g.panX=g.panY=0;g.scale=1
+}
+function advanceCamera(dt){
+ applyGesture();
+ if(!glide)return;
+ const step=1-Math.exp(-dt*22);
+ if(glide.overview){
+  const done=reducedMotion.matches||dt>.11||Math.abs(glide.yaw-yaw)+Math.abs(glide.elev-elev)+Math.abs(glide.zoom-zoom)+Math.abs(glide.offsetX-offsetX)+Math.abs(glide.offsetZ-offsetZ)<.003;
+  const k=done?1:step;
+  yaw+=(glide.yaw-yaw)*k;elev+=(glide.elev-elev)*k;zoom+=(glide.zoom-zoom)*k;
+  offsetX+=(glide.offsetX-offsetX)*k;offsetZ+=(glide.offsetZ-offsetZ)*k;
+  if(done)glide=null;
+  updateCamera();return
+ }
+ const dz=glide.zoom/zoom,dx=glide.yaw-yaw,dy=glide.elev-elev;
+ const last=Math.abs(1-dz)+Math.abs(dx)+Math.abs(dy)<.003||dt>.11;
+ if(dx||dy)rotateView(dx*(last?1:step),dy*(last?1:step));
+ if(dz!==1)zoomBy(last?dz:dz**step,glide.x,glide.y);
+ if(last)glide=null
+}
 function focusTable(id){
  const p=s.pieces.find(a=>a.id===id);if(!p)return;
- focus={x:p.x+.5-width()/2,z:p.y+.5-depth()/2,zoom:compact()?2.8:1.92};
+ stopCamera();focus={x:p.x+.5-width()/2,z:p.y+.5-depth()/2,zoom:compact()?2.8:1.92};
  inspect(p)
 }
 function rebuildDecor(){
@@ -130,7 +190,8 @@ function rebuildDecor(){
 let worldPending=false,menuDisplayDirty=false;
 function drawWorld(){
  if(panel.open){worldPending=true;return}
- worldPending=false;menuDisplayDirty=false;
+ worldPending=false;menuDisplayDirty=false;hallVersion++;
+ if(!s.run)for(const {a} of floats.splice(0))a.remove();
  const outside=[s.expand,season(),s.campaign].join();
  if(district?.userData.stamp!==outside){
   if(district)release(district);
@@ -258,7 +319,7 @@ function tap(x,y){
   if(building)return selectExisting(p);
   if(manual(s.run)&&capacity(p)){
    const task=s.run.parties.find(a=>a.table===p.id);
-   if(task&&commands[task.phase])return ticketAction(task.id)
+   if(orderVisible(task)&&commands[task.phase])return ticketAction(task.id)
   }
   return inspect(p)
  }
@@ -281,7 +342,7 @@ let grabbed=null;
 const pointers=new Map();
 let drag=false;
 function resetGestures(){
- pointers.clear();drag=false;grabbed=null;endCardDrag();clearPreview()
+ stopCamera();pointers.clear();drag=false;grabbed=null;endCardDrag();clearPreview()
 }
 function overHall(x,y){
  return document.elementFromPoint(x,y)===scene
@@ -290,10 +351,14 @@ function dragCell(x,y){
  return overHall(x,y)?floorCell(x+grabbed.dx,y+grabbed.dy):null
 }
 scene.oncontextmenu=e=>e.preventDefault();
-scene.onwheel=e=>{e.preventDefault();zoomBy(Math.exp(-clamp(e.deltaY,-140,140)*.00165),e.clientX,e.clientY)};
+scene.onwheel=e=>{
+ e.preventDefault();
+ const unit=e.deltaMode===1?16:e.deltaMode===2?H:1;
+ steerCamera(Math.exp(-clamp(e.deltaY*unit,-140,140)*.00165),0,0,e.clientX,e.clientY)
+};
 scene.onpointerdown=e=>{
  scene.setPointerCapture(e.pointerId);
- drag=pointers.size>0;grabbed=null;focus=null;
+ applyGesture();glide=focus=null;drag=pointers.size>0;grabbed=null;
  if(building&&!drag&&e.button===0&&!e.shiftKey){
   const cell=floorCell(e.clientX,e.clientY);
   const item=choice||furnitureAt(cell);
@@ -321,17 +386,24 @@ scene.onpointermove=e=>{
   hover(dragCell(x,y))
  }else if(b){
   const l=Math.hypot(p.x-b.x,p.y-b.y);
-  if(l>8)zoomBy(Math.hypot(x-b.x,y-b.y)/l,(x+b.x)/2,(y+b.y)/2);
-  pan((x-p.x)/2,(y-p.y)/2)
- }else if(p.pan||planView)pan(x-p.x,y-p.y);
- else rotateView((p.x-x)*.008,(y-p.y)*.005);
+  if(l>8){
+   gesture.x=(p.x+b.x)/2-gesture.panX;gesture.y=(p.y+b.y)/2-gesture.panY;
+   gesture.scale*=Math.max(8,Math.hypot(x-b.x,y-b.y))/l
+  }
+  gesture.panX+=(x-p.x)/2;gesture.panY+=(y-p.y)/2
+ }else if(p.pan||planView){
+  gesture.panX+=x-p.x;gesture.panY+=y-p.y
+ }else{
+  gesture.spin+=(p.x-x)*.008;gesture.tilt+=(y-p.y)*.005
+ }
+ if(!grabbed)dirtyFrame=true;
  p.x=x;p.y=y
 };
 scene.onpointerleave=()=>{if(building)clearPreview()};
 scene.onpointerup=e=>{
  const p=pointers.get(e.pointerId);
  if(!p)return;
- pointers.delete(e.pointerId);
+ applyGesture();pointers.delete(e.pointerId);
  if(drag&&grabbed&&building&&choice){
   const pos=dragCell(e.clientX,e.clientY);
   if(pos)put(pos);else clearPreview()
@@ -374,8 +446,9 @@ function frameReady(){
 }
 function animateWorld(now){
  const elapsed=now-lastRender;
- if(!resizePending&&!dirtyFrame&&elapsed<(s.run||focus?12:63))return;
+ if(!resizePending&&!dirtyFrame&&elapsed<(s.run||focus||glide?12:63))return;
  if(!frameReady())return;
+ tuneMotion(elapsed);
  if(resizePending){resize3();resizePending=false;resumeRendering=true}
  // Довгий перегляд меню або перемикання вкладок не мають знижувати якість зображення.
  if(!resumeRendering&&!building&&resolution>.75&&elapsed>(s.run?39:115)){
@@ -388,6 +461,7 @@ function animateWorld(now){
  }else fastFrames=0;
  resumeRendering=false;
  lastRender=now;const dt=Math.min(.33,elapsed/1000);
+ advanceCamera(dt);
  if(focus){
   const f=1-Math.exp(-dt*9);
   offsetX+=(focus.x-offsetX)*f;offsetZ+=(focus.z-offsetZ)*f;zoom+=(focus.zoom-zoom)*f;
@@ -396,7 +470,7 @@ function animateWorld(now){
  }
  syncActors();animatePeople(now*.001,dt);
  const driver=getOwner(s.run);
- if(manual(s.run)&&zoom>1.18&&!pointers.size&&driver&&(driver.action==='walk'||driver.path.length)){
+ if(manual(s.run)&&zoom>1.18&&!pointers.size&&!glide&&!focus&&driver&&(driver.action==='walk'||driver.path.length)){
   const [x,y]=screenAt(driver.x+.5,.5,driver.y+.5);
   const dx=x-clamp(x,rail()+W*.18,W*.82),dy=y-clamp(y,H*.34,H*.66);
   if(dx||dy){focus=null;pan(-dx*.24,-dy*.24)}
@@ -417,7 +491,7 @@ function animateWorld(now){
  for(const light of pendantLights)light.intensity=dusk*1.34;
  renderBistro(dusk,morning);dirtyFrame=false;
  if(gl.fenceSync)frameFence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
- projectGuide();const labels=projectTickets();
+ revealOrders();projectGuide();const labels=projectTickets();
  for(let i=floats.length-1;i>=0;i--){
   const {a,p,start}=floats[i],t=(now-start)/1520;
   if(t>1){a.remove();floats.splice(i,1);continue}
@@ -431,4 +505,4 @@ function animateWorld(now){
   a.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-100%)';a.style.opacity=Math.min(1,(1-t)*3)
  }
 }
-scene.addEventListener('webglcontextrestored',()=>{frameFence=null;discardBackdrop();renderer.shadowMap.needsUpdate=true;dirtyFrame=true});
+scene.addEventListener('webglcontextrestored',()=>{frameFence=null;discardBackdrop();discardTurn();renderer.shadowMap.needsUpdate=true;dirtyFrame=true});

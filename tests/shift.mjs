@@ -60,6 +60,48 @@ try{
  if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'.png'});
  assert.equal(stats.sceneryPasses,0);
  assert.ok(stats.calls<65&&stats.triangles<150000);
+ const motion=await p.evaluate(async()=>{
+  const results={};
+  const sample=async(name,n,move)=>{
+   let calls=0,passes=0;
+   const draw=renderer.render;
+   renderer.render=(obj,...args)=>{
+    const value=draw(obj,...args);
+    if(obj===world&&scenery.visible)passes++;
+    calls+=renderer.info.render.calls;
+    return value
+   };
+   const t=performance.now();
+   for(let j=0;j<n;j++){
+    move();animateWorld(lastRender+34);
+    do{await new Promise(requestAnimationFrame)}while(!frameReady())
+   }
+   results[name]={ms:Math.round((performance.now()-t)/n),calls:Math.round(calls/n),passes};
+   renderer.render=draw
+  };
+  const x=W*.53,y=H*.525,anchor=floorPoint(x,y);
+  await sample('zoomIn',6,()=>zoomBy(1.13,x,y));
+  results.drift=anchor.distanceTo(floorPoint(x,y));
+  await sample('zoomOut',6,()=>zoomBy(1/1.13,x,y));
+  await sample('rotate',8,()=>rotateView(.17,.012));
+  return results
+ });
+ console.log(motion);
+ assert.ok(motion.drift<.0001);
+ assert.equal(motion.zoomIn.passes+motion.zoomOut.passes,0);
+ assert.ok(motion.rotate.calls<100);
+ await p.keyboard.press('t');
+ await p.evaluate(async()=>{
+  for(let n=0;n<2;n++){
+   dirtyFrame=true;animateWorld(lastRender+130);
+   do{await new Promise(requestAnimationFrame)}while(!frameReady())
+  }
+ });
+ assert.ok(await p.evaluate(()=>previousView&&elev>1&&Math.abs(Math.sin(yaw))<.0001));
+ if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'-top.png'});
+ await p.click('[data-act=overhead]');
+ await p.evaluate(()=>{advanceCamera(.2)});
+ assert.ok(await p.evaluate(()=>!previousView&&Math.abs(yaw-1.995)<.001));
  const checks=await p.evaluate(async()=>{
   const seen=new Set();
   function check(ok,msg){if(!ok)throw Error(msg)}
@@ -102,5 +144,42 @@ try{
  console.log(checks);
  assert.ok(checks.served>=36);
  assert.deepEqual(checks.props,['cloth','fork','spoon','tray']);
+ // Перевіряємо посадку реальної групи, зокрема збереження на півдорозі.
+ await p.evaluate(async()=>{
+  const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+  s=fresh('Гілка');s.sound=false;s.pieces[0].type='t4';s.pieces[0].r=0;
+  fitCam(true);startDay();arrive(s.run);
+  let party=s.run.parties[0];party.n=4;
+  const advance=phase=>{
+   for(let n=0;n<200&&party.phase!==phase;n++)tick(.04);
+   check(party.phase===phase,phase);notifyScene()
+  };
+  for(const phase of ['walk','seating','choose']){
+   advance(phase);
+   inspect(s.pieces[0]);
+   check(!panel.open&&!$('tags').childElementCount&&!$('orders').childElementCount,'Передчасне замовлення');
+   check(!$('bubble').textContent.includes(starterDish.name)&&!$('owner').querySelector('[data-act^="help:"]'),'Підказка до посадки');
+   check(party.dish==null&&s.stock.tomato===8,'Передчасне списання');
+   if(phase==='seating'){
+    tick(.1);save();s=loadGame();party=s.run.parties[0];
+    check(party.phase==='seating'&&party.settling>0,'Збереження посадки')
+   }
+  }
+  zoomBy(1.8);dirtyFrame=true;animateWorld(lastRender+280);
+  do{await new Promise(requestAnimationFrame)}while(!frameReady());
+  const group=[...people.values()].filter(a=>!a.role);
+  check(group.length===4&&group.every(a=>a.book.visible&&a.fixed),'Вибір страви за столом')
+ });
+ if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'-seats.png'});
+ const order=await p.evaluate(async()=>{
+  const party=s.run.parties[0];
+  for(let i=0;i<30&&party.phase!=='ask';i++)tick(.04);
+  notifyScene();
+  if($('orders').childElementCount)throw Error('Картка до кадру з посадженими гостями');
+  dirtyFrame=true;animateWorld(lastRender+260);
+  do{await new Promise(requestAnimationFrame)}while(!frameReady());
+  return [party.phase,s.stock.tomato,$('tags').childElementCount,$('orders').childElementCount,!!$('owner').querySelector('[data-act^="help:"]')]
+ });
+ assert.deepEqual(order,['ask',4,1,1,true]);
  assert.deepEqual(errors,[]);
 }finally{await browser.close()}

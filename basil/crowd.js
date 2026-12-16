@@ -15,6 +15,7 @@ function prepareRig(actor){
  actor.root.traverse(obj=>{if(obj.isMesh)parts.push(obj)});
  actor.parts=parts.map(m=>{
   const joint=m.parent,shape=m.geometry,p=shape.parameters;
+  const visibilityRoot=joint.parent===actor.book?actor.book:joint;
   const material=m.material===blobMat?blobMat:crowdMaterial;
   m.updateMatrix();m.removeFromParent();
   let small=shape;
@@ -27,7 +28,7 @@ function prepareRig(actor){
   }else if(shape.type==='TorusGeometry'){
    small=geometry('crowdRing'+p.tube,()=>new T.TorusGeometry(1,p.tube,4,14))
   }
-  return {joint,local:m.matrix,color:m.material.color,near:batchFor(shape,material),far:batchFor(small,material)}
+  return {joint,visibilityRoot,local:m.matrix,color:m.material.color,near:batchFor(shape,material),far:batchFor(small,material)}
  })
 }
 function fillBatch(batch){
@@ -61,14 +62,14 @@ function fillBatch(batch){
 }
 function drawCrowd(){
  cast.updateMatrixWorld();
- const detail=scale3*renderer.getPixelRatio()>85;
+ const detail=scale3*renderer.getPixelRatio()>(viewVersion===stableView?85:145);
  const right=1+1.6*scale3/W,bottom=1+2.1*scale3/H;
  function submit(a){
   if(!a.root.visible)return;
   crowdPoint.copy(a.root.position);crowdPoint.y+=.55;crowdPoint.project(camera);
   if(Math.abs(crowdPoint.x)>right||Math.abs(crowdPoint.y)>bottom)return;
   for(const part of a.parts){
-   if(part.joint.visible)(detail?part.near:part.far).parts.push(part)
+   if(part.visibilityRoot.visible)(detail?part.near:part.far).parts.push(part)
   }
  }
  for(const a of people.values())submit(a);

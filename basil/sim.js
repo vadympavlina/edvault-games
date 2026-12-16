@@ -280,6 +280,11 @@ function selectDish(p){
  p.dish=r.id;p.special=r.id===specialId();p.bonus=tipBonus(r)+(p.special&&s.run.campaign==='taste'?12:0);p.price=s.prices[r.id]+p.bonus;p.priceRatio=s.prices[r.id]/r.price;
  return true;
 }
+// Усі гості спершу доходять до своїх стільців, потім разом обирають страву.
+// Час за ігровим годинником, тож посадка не залежить від FPS або відкритого меню.
+const seatDelay=j=>.07*j;
+const seatTime=.68,chooseTime=.55;
+const groupSeatTime=p=>seatTime+seatDelay(p.n-1);
 function arrive(d){
  let requested;
  if(s.opening)requested=[1,2][d.arrived];
@@ -320,6 +325,9 @@ function paid(p,t){
  s.life.income+=value;s.life.served+=p.n;s.life.tips+=tips;s.xp+=p.n*5;d.xp+=p.n*5;
  tone('coin');
  floatAt(t,'+'+(value+tips)+' мон.');p.phase='dirty';p.since=d.t;
+ leaveTable(d,p)
+}
+function leaveTable(d,p){
  const exit=route(p.stand,door())||[];
  d.parties.push({id:++d.serial,n:p.n,from:p.id,look:p.look,phase:'exit',...p.stand,path:[...exit,{x:3,y:depth()}]});
 }
@@ -450,7 +458,7 @@ function work(w,d,dt){
  }
  if(w.action==='serve'){
   if(w.timer<.4)return;
-  p.phase='eat';p.since=d.t;p.wait=d.t-p.born;floatAt(table,'Смачного!')
+  p.phase='eat';p.since=d.t;p.wait=Math.max(0,d.t-p.born-(p.settling||0));floatAt(table,'Смачного!')
  }else if(w.action==='clear'){
   if(w.timer<(w.role==='clean'?.7:1.1)/w.rank)return;
   p.phase='gone'
@@ -496,10 +504,21 @@ function tick(dt){
     if(d.t-p.born>(s.day===1?34:p.kind==='business'?10:14)+Math.min(6,comfort()))lose(p,s.pieces.some(a=>capacity(a)>=p.n)?'Черга':'Замалий стіл');
     continue
    }
-   if(!selectDish(p)){lose(p,'Немає продуктів');continue}
    taken.add(seat.id);p.table=seat.id;p.phase='walk';p.path=[door(),...route(door(),seat,true)];p.stand=p.path.at(-1)
-  }else if(p.phase==='walk'&&stepTo(p,dt,2.15))p.phase='ask';
-  else if(p.phase==='eat'&&d.t-p.since>5.4)paid(p,floor.byId.get(p.table));
+  }else if(p.phase==='walk'&&stepTo(p,dt,2.15)){
+   p.phase='seating';p.settling=0
+  }else if(p.phase==='seating'){
+   p.settling+=dt;
+   if(p.settling>=groupSeatTime(p))p.phase='choose'
+  }else if(p.phase==='choose'){
+   p.settling+=dt;
+   if(p.settling<groupSeatTime(p)+chooseTime)continue;
+   // У збереженнях попередньої версії інгредієнти могли вже списати при вході.
+   if(p.dish==null&&!selectDish(p)){
+    lose(p,'Немає продуктів');leaveTable(d,p);continue
+   }
+   p.phase='ask'
+  }else if(p.phase==='eat'&&d.t-p.since>5.4)paid(p,floor.byId.get(p.table));
   else if(p.phase==='exit'&&stepTo(p,dt,2.25))p.phase='gone'
  }
  d.parties=d.parties.filter(a=>a.phase!=='gone');

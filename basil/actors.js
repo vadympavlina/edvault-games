@@ -9,9 +9,20 @@ function character(parent,id,role,suit){
  shirt=outfit?outfit[1]:player?'#ffba39':role?chef?white:wait?'#fff1d6':'#80b8c3':['#f3a623','#4474c0','#eb6343','#9365bb','#149981','#f57895','#588fbb'][id%7],
  pants=role?'#24333b':['#205274','#704534','#37405c'][id%3],apron=avatar.apron!=null?apronColors[avatar.apron]:outfit?outfit[2]:player?'#1c5148':chef?white:wait?mint:'#305374';
  const arms=[],legs=[],knees=[],elbows=[];
- let spoon,fork,cloth,tray;
+ let spoon,fork,cloth,tray,book;
  const live=parent===cast;
  if(live&&!role)body.scale.y=.964+(id%5)*.018;
+ if(live&&!role){
+  book=group(body,0,.599,.247);
+  for(const q of [-1,1]){
+   const page=group(book,0,0,0,-q*.38);
+   box(page,q*.065,0,0,.13,.157,.012,'#285947');
+   box(page,q*.064,0,-.008,.113,.141,.006,cream);
+   for(let i=0;i<3;i++)box(page,q*.063,.036-i*.034,-.013,.078,.008,.004,oak);
+   box(page,q*.064,0,.008,.075,.084,.006,'#eab450')
+  }
+  book.rotation.x=-.35;book.visible=false
+ }
  const eyes=group(head,0,-.021,0);
  if(player){
   ring(root,0,.021,0,.339,.016,'#ffc83a');
@@ -150,7 +161,7 @@ function character(parent,id,role,suit){
   ball(knee,0,-.142,.026,.071,.054,.104,role?brown:cream);
   finish(knee)
  }
- return {root,body,head,arms,legs,knees,elbows,eyes,spoon,tray,fork,cloth,stride:0,pace:0,seed:id*1.71,role}
+ return {root,body,head,arms,legs,knees,elbows,eyes,spoon,tray,fork,cloth,book,stride:0,pace:0,seed:id*1.71,role}
 }
 const dishShapes=new Map();
 function dishModel(key,parent,x,y,z,dish,scale){
@@ -184,6 +195,16 @@ function person(key,id,role,x,z,yaw,action,dish,index){
  if(action==='serve')dishModel('tray'+key,a.tray,0,.021,0,dish,1.08)
 }
 const heading=(p,fallback)=>p.path?.length?Math.atan2(p.path[0].x-p.x,p.path[0].y-p.y):fallback;
+// Від проходу гості розходяться по дузі навколо столу, не перетинаючи стільницю.
+function takeSeat(p,t,j,key,id,seat){
+ const u=clamp((p.settling-seatDelay(j))/seatTime,0,1);
+ const start=Math.atan2(p.stand.x-t.x,p.stand.y-t.y);
+ const delta=Math.atan2(Math.sin(seat.a-start),Math.cos(seat.a-start));
+ const ease=u*u*(3-2*u),angle=start+delta*ease;
+ const radius=.494+.506*(1-ease);
+ const face=angle+PI-Math.sign(delta)*Math.sin(PI*u)*1.1;
+ person(key,id,null,t.x+.5+Math.sin(angle)*radius,t.y+.5+Math.cos(angle)*radius,face,u<.79?'walk':'sit')
+}
 function syncActors(){
  for(const map of [people,meals])for(const a of map.values())a.alive=false;
  const d=s.run,floor=d&&shiftFloor();
@@ -207,7 +228,8 @@ function syncActors(){
     person(key,id,null,p.x+.5+offset*Math.cos(a)-back*Math.sin(a),p.y+.5-offset*Math.sin(a)-back*Math.cos(a)+(line?queue:0),a,line?'idle':'walk');
    }else if(t){
     const {a,sn,cs}=floor.places.get(t.id)[j],x=t.x+.5,z=t.y+.5;
-    if(!['dirty','clear'].includes(p.phase))person(key,id,null,x+sn*.494,z+cs*.494,a+PI,p.phase==='eat'?'eat':'sit');
+    if(p.phase==='seating')takeSeat(p,t,j,key,id,floor.places.get(t.id)[j]);
+    else if(!['dirty','clear'].includes(p.phase))person(key,id,null,x+sn*.494,z+cs*.494,a+PI,p.phase==='eat'?'eat':p.phase==='choose'?'choose':'sit');
     if(['eat','dirty','clear'].includes(p.phase))dishModel(key,cast,x+sn*.192,.481,z+cs*.192,p.phase==='eat'?p.dish:-1,.86)
    }
   }
@@ -223,7 +245,7 @@ function giveSpace(){
  nearby.clear();
  for(const a of people.values()){
   a.sx=a.x;a.sz=a.z;
-  a.fixed=a.action==='sit'||a.action==='eat';
+  a.fixed=a.action==='sit'||a.action==='eat'||a.action==='choose';
   const cell=Math.floor(a.x*1.6)+64*Math.floor(a.z*1.6);
   a.cell=cell;a.next=nearby.get(cell);nearby.set(cell,a)
  }
@@ -250,7 +272,7 @@ function animatePeople(time,dt){
  giveSpace();
  for(const a of people.values()){
   const {root,body,head,arms,legs,knees,eyes,elbows,spoon,tray,fork,cloth,x,z,yaw,action,seed}=a;
-  const t=time+seed,walk=action==='walk'||action==='serve',seated=action==='sit'||action==='eat',eat=action==='eat',cook=action==='cook',clean=action==='clear',carry=action==='serve';
+  const t=time+seed,walk=action==='walk'||action==='serve',seated=a.fixed,reading=action==='choose',eat=action==='eat',cook=action==='cook',clean=action==='clear',carry=action==='serve';
   const sx=x+clamp(a.sx-x,-.42,.42),sz=z+clamp(a.sz-z,-.38,.38);
   const dx=(sx-root.position.x)*f,dz=(sz-root.position.z)*f,dist=Math.hypot(dx,dz);
   root.position.x+=dx;root.position.z+=dz;
@@ -278,18 +300,19 @@ function animatePeople(time,dt){
   }
   if(cloth)cloth.visible=clean;
   if(fork)fork.visible=eat;
+  if(a.book)a.book.visible=reading;
   const blink=Math.abs(Math.sin(t*(1+.055*Math.sin(seed))));
   eyes.scale.y=.09+.91*Math.min(1,blink*18);
   tween(head.rotation,'y',Math.sin(t*1.24)*(walk?.043:eat?.09:seated?.28:.16)+clamp(turn,-.45,.45)*.6);
-  tween(head.rotation,'x',(eat?.31-.23*reach:cook?.245:clean?.28:lean?.15*stir:0)+.027*breath);
+  tween(head.rotation,'x',(reading?.33:eat?.31-.23*reach:cook?.245:clean?.28:lean?.15*stir:0)+.027*breath);
   tween(head.rotation,'z',seated?.06*Math.sin(t*1.47):-step*.034);
   for(let i=0;i<2;i++){
    const q=i?1:-1,bite=eat&&i?reach:0;
    tween(legs[i].rotation,'x',seated?-1.54:.68*q*step-.09*a.pace);
    tween(knees[i].rotation,'x',seated?1.52:Math.max(0,q*lift)*.83+.052*a.pace);
-   tween(arms[i].rotation,'x',carry?-1.22:cook?-1.18+.23*Math.sin(t*5.8+q):clean?-1.06+.17*reach:lean?-.87:seated?-.86-.27*bite:-.57*q*step-.065);
-   tween(elbows[i].rotation,'x',carry?-.78:cook?-.58+.17*Math.cos(t*5.8+q):clean?-.34:lean?-.95:seated?-.54-1.35*bite:-.18-.23*Math.abs(step));
-   tween(arms[i].rotation,'z',q*(cook?.16*Math.cos(t*5.8):carry?-.16:.098));
+   tween(arms[i].rotation,'x',carry?-1.22:cook?-1.18+.23*Math.sin(t*5.8+q):clean?-1.06+.17*reach:lean?-.87:reading?-1.25:seated?-.86-.27*bite:-.57*q*step-.065);
+   tween(elbows[i].rotation,'x',carry?-.78:cook?-.58+.17*Math.cos(t*5.8+q):clean?-.34:lean?-.95:reading?-.91:seated?-.54-1.35*bite:-.18-.23*Math.abs(step));
+   tween(arms[i].rotation,'z',q*(cook?.16*Math.cos(t*5.8):carry||reading?-.16:.098));
    tween(arms[i].rotation,'y',clean&&i?.52*stir:-q*(seated?.16+.38*bite:.041))
   }
  }

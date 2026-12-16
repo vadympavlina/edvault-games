@@ -40,6 +40,10 @@ stick.onpointermove=e=>{if(stickId===e.pointerId)joystick(e)};
 stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{if(stickId===e.pointerId)clearControl()};
 
 function suggest(d){
+ const p=suggestTask(d);
+ return p?.table&&!orderVisible(p)?null:p
+}
+function suggestTask(d){
  const w=getOwner(d);
  if(!w)return null;
  if(w.job)return d.parties.find(a=>a.id===w.job);
@@ -58,7 +62,7 @@ function suggest(d){
 }
 function ticketAction(id){
  const d=s.run,w=getOwner(d),p=d?.parties.find(a=>a.id===id);
- if(!p)return;
+ if(!p||p.table&&!orderVisible(p))return;
  $('bubble').hidden=true;
  if(manual(d)&&!w.job&&commands[p.phase])return orderOwner(id);
  if(manual(d)&&p.phase==='cook'&&w.job===id&&!w.path.length&&!p.boosted)return boostCooking();
@@ -69,7 +73,7 @@ function kitchenTap(pos){
  if(!manual(d)||!p)return false;
  if(w.action==='cook'&&!w.path.length){boostCooking();return true}
  if(w.job||w.tray)return false;
- const target=d.parties.find(a=>['ready','order'].includes(a.phase)&&stationFor(a).x===pos.x);
+ const target=d.parties.find(a=>(a.takeaway||orderVisible(a))&&['ready','order'].includes(a.phase)&&stationFor(a).x===pos.x);
  if(target){orderOwner(target.id);return true}
  if(['ready','order'].includes(p.phase)&&pos.y<=0){orderOwner(p.id);return true}
  return false

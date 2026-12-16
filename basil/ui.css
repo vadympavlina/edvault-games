@@ -50,6 +50,9 @@ em i{display:block;height:100%;background:#89bb49;border-radius:7px}
 #task em i{background:#ee9240}
 #zoom{bottom:calc(124px + env(safe-area-inset-bottom));right:var(--pad);display:grid;padding:4px;gap:4px;border-radius:18px}
 #zoom button{width:37px}
+.building #zoom [data-act=overhead]{display:none}
+#zoom [data-act=overhead][aria-pressed=true]{background:#245940;color:var(--paper)}
+#tags button{will-change:transform}
 #dock{bottom:calc(22px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);gap:20px;max-width:96vw}
 #tools{padding:4px 7px;gap:1px;justify-content:space-between}
 #tools button{width:clamp(78px,7.2vw,101px);font-size:13px;font-weight:650;display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:2px;border-radius:16px}
