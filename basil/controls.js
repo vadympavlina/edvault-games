@@ -47,11 +47,14 @@ function suggest(d){
  if(!manual(d)||w.tray||!first)return first;
  // Вибір поблизу персонажа має перевагу, коли він сам підійшов до столу.
  if(!w.direct)return first;
- const near=d.parties.filter(p=>commands[p.phase]).map(p=>{
+ let best=first,limit=.81;
+ for(const p of d.parties){
+  if(!commands[p.phase])continue;
   const t=targetFor(p);
-  return {p,distance:Math.hypot(t.x-w.x,t.y-w.y)-(['order','ready'].includes(p.phase)?0:.55)}
- }).sort((a,b)=>a.distance-b.distance);
- return near[0]?.distance<.81?near[0].p:first
+  const distance=Math.hypot(t.x-w.x,t.y-w.y)-(['order','ready'].includes(p.phase)?0:.55);
+  if(distance<limit){best=p;limit=distance}
+ }
+ return best
 }
 function ticketAction(id){
  const d=s.run,w=getOwner(d),p=d?.parties.find(a=>a.id===id);
@@ -81,18 +84,20 @@ function serviceStep(p){
 function projectGuide(){
  const d=s.run,w=getOwner(d),p=manual(d)&&suggest(d),node=$('waypoint');
  const kitchen=p&&['order','cook','ready','pickup'].includes(p.phase);
- node.hidden=!kitchen;
+ const hideGuide=!kitchen;
+ if(node.hidden!==hideGuide)node.hidden=hideGuide;
  if(kitchen){
   const pos=stationFor(p),r=recipes[p.dish];
   let [x,y]=screenAt(pos.x+.5,r.gear==='cold'?1.93:1.33,.55);
   const label=p.phase==='order'?gear[r.gear][0]:p.phase==='ready'?'Забрати':p.phase==='pickup'?'Видача':w.job===p.id&&!p.boosted&&!w.path.length?boostName(r):'На кухні';
   if(node.dataset.label!==label){node.dataset.label=label;node.innerHTML=glyph(r.gear)+' '+label}
-  node.dataset.act='ticket:'+p.id;
+  if(node.dataset.act!=='ticket:'+p.id)node.dataset.act='ticket:'+p.id;
   const topY=compact()?($('offer').hidden?210:239):H<540?55:84;
   node.style.transform='translate('+clamp(x,75+rail(),W-85)+'px,'+clamp(y,topY,H-160)+'px) translate(-50%,0)'
  }
  const marker=$('marker');
- marker.hidden=!manual(d)||!w?.path.length;
+ const hide=!manual(d)||!w?.path.length;
+ if(marker.hidden!==hide)marker.hidden=hide;
  if(!marker.hidden){
   const dest=w.path.at(-1);
   const [x,y]=screenAt(dest.x+.5,.04,dest.y+.5);

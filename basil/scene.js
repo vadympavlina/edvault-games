@@ -6,7 +6,7 @@ try{
  document.body.innerHTML='<div class="cream" style="max-width:420px;margin:12vh auto;padding:25px"><h2>Бістро потребує WebGL</h2><p>Увімкни апаратне прискорення в браузері й перезапусти його. Збереження не змінено.</p></div>';
  throw err
 }
-const clamp=T.MathUtils.clamp,cast=group(world),sun=new T.DirectionalLight('#fff1d7',2.01),sky=new T.HemisphereLight('#fff9ef','#ffd6bd',1.72);
+const clamp=T.MathUtils.clamp,cast=group(),scenery=group(world),moving=group(world),crowd=group(moving),sun=new T.DirectionalLight('#fff1d7',2.01),sky=new T.HemisphereLight('#fff9ef','#ffd6bd',1.72);
 world.background=new T.Color('#c7deb0');world.add(sky,sun,sun.target);
 sun.position.set(9,12,7);sun.target.position.set(4,0,3);
 const shadowSize=Math.min(innerWidth,innerHeight)<600?1024:1536;
@@ -17,10 +17,11 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;rende
 const fill=new T.DirectionalLight('#c8efff',.75);fill.position.set(-6,5,-6);world.add(fill);
 let groves=[],idleStaff=[],district,garlands,hall,back,left,decor,grid,preview,baseKey,decorKey,hoverCell;
 let yaw=.635,elev=.61,zoom=1,offsetX=0,offsetZ=0,scale3=1,W=0,H=0,dirtyFrame=true,focus=null;
-let planView=null;
-let resolution=1,slowFrames=0,resizePending=false,resumeRendering=true;
+let planView=null,viewVersion=0;
+let resolution=1,slowFrames=0,fastFrames=0,resizePending=false,resumeRendering=true;
 const compact=()=>W<720&&W<H,sideStudio=()=>building&&W>=880&&H>555,rail=()=>sideStudio()?366:s.run&&!building&&!compact()&&W>=720?(W<=940?176:202):0;
 function updateCamera(){
+ viewVersion++;
  const w=width(),h=depth(),sn=Math.sin(yaw),cs=Math.cos(yaw),se=Math.sin(elev),ce=Math.cos(elev);
  const landscapeEdit=building&&W>H&&H<=555;
  const top=building?(sideStudio()?64:landscapeEdit?10:62):compact()?(s.run?212:155):H<540?48:78,bottom=building?(sideStudio()?38:H-$('builder').offsetTop+(landscapeEdit?8:68)):compact()?189:H<540?63:103;
@@ -106,7 +107,7 @@ function focusTable(id){
 function rebuildDecor(){
  const stamp=JSON.stringify([s.pieces,s.theme,s.design.fabric,s.design.cabinets]);
  if(stamp===decorKey)return;
- decor??=group(world);
+ decor??=group(scenery);
  const old=new Map(decor.children.map(m=>[m.userData.piece,m]));
  // Переміщення не потребує повторної побудови геометрії решти залу.
  for(const p of s.pieces){
@@ -133,7 +134,7 @@ function drawWorld(){
  const outside=[s.expand,season(),s.campaign].join();
  if(district?.userData.stamp!==outside){
   if(district)release(district);
-  district=group(world);district.userData.stamp=outside;
+  district=group(scenery);district.userData.stamp=outside;
   const garden=group(district);groves=[group(district),group(district)];
   outdoors3(garden,groves);seasonalGarden(garden);groves.forEach(a=>bake(a));bake(garden);
   renderer.shadowMap.needsUpdate=true
@@ -142,16 +143,16 @@ function drawWorld(){
  const event=[s.expand,level()<4?0:eventId()].join();
  if(garlands?.userData.stamp!==event){
   if(garlands)release(garlands);
-  garlands=group(world);garlands.userData.stamp=event;festival(garlands);bake(garlands);
+  garlands=group(scenery);garlands.userData.stamp=event;festival(garlands);bake(garlands);
   renderer.shadowMap.needsUpdate=true
  }
  const stamp=JSON.stringify([s.expand,level()>=10,level()>=18,s.trophy,s.name,s.gear,s.theme,s.design,s.upgrades]);
  if(baseKey!==stamp){
   if(hall){release(back);release(left);release(hall)}
   pendantLights[0].position.set(width()*.5,1.45,.928);pendantLights[1].position.set(1,1.4,depth()*.5);
-  baseKey=stamp;hall=group(world);ground(hall);kitchen3(hall);bake(hall);
-  back=wall3(group(world),width(),false);const length=Math.min(terraceRow(),depth());
-  left=wall3(group(world,0,0,length,PI/2),length,true);
+  baseKey=stamp;hall=group(scenery);ground(hall);kitchen3(hall);bake(hall);
+  back=wall3(group(scenery),width(),false);const length=Math.min(terraceRow(),depth());
+  left=wall3(group(scenery,0,0,length,PI/2),length,true);
   renderer.shadowMap.needsUpdate=true
  }
  refreshMenuDisplay();drawGrid();updateCamera()
@@ -358,7 +359,7 @@ const puff=texture(64,64,c=>{
  grad.addColorStop(0,'#fffdf6');grad.addColorStop(1,'#fffdf600');c.fillStyle=grad;c.fillRect(0,0,64,64)
 });
 const steam=Array.from({length:8},()=>{
- const a=new T.Sprite(new T.SpriteMaterial({map:puff,transparent:true,depthWrite:false}));world.add(a);return a
+ const a=new T.Sprite(new T.SpriteMaterial({map:puff,transparent:true,depthWrite:false}));moving.add(a);return a
 });
 const pendantLights=[new T.PointLight('#ffb945',0,3),new T.PointLight('#ffbd65',0,3)];
 world.add(...pendantLights);
@@ -373,14 +374,18 @@ function frameReady(){
 }
 function animateWorld(now){
  const elapsed=now-lastRender;
- if(!resizePending&&!dirtyFrame&&elapsed<(s.run||focus?27:63))return;
+ if(!resizePending&&!dirtyFrame&&elapsed<(s.run||focus?12:63))return;
  if(!frameReady())return;
  if(resizePending){resize3();resizePending=false;resumeRendering=true}
  // Довгий перегляд меню або перемикання вкладок не мають знижувати якість зображення.
- if(!resumeRendering&&!building&&resolution>.75&&elapsed>(s.run?78:115)){
-  slowFrames+=elapsed>250?2:1;
-  if(slowFrames>=6){resolution=Math.max(.75,resolution-.125);slowFrames=0;resize3()}
+ if(!resumeRendering&&!building&&resolution>.75&&elapsed>(s.run?39:115)){
+  slowFrames+=elapsed>150?4:elapsed>75?2:1;
+  if(slowFrames>=16){resolution=Math.max(.75,resolution-.125);slowFrames=0;resize3()}
  }else slowFrames=Math.max(0,slowFrames-1);
+ // Якщо навантаження спало, повертаємо деталізацію без частих змін розміру.
+ if(s.run&&resolution<1&&elapsed<21&&!resumeRendering){
+  if(++fastFrames>=180){resolution=Math.min(1,resolution+.125);fastFrames=0;resize3()}
+ }else fastFrames=0;
  resumeRendering=false;
  lastRender=now;const dt=Math.min(.33,elapsed/1000);
  if(focus){
@@ -396,7 +401,7 @@ function animateWorld(now){
   const dx=x-clamp(x,rail()+W*.18,W*.82),dy=y-clamp(y,H*.34,H*.66);
   if(dx||dy){focus=null;pan(-dx*.24,-dy*.24)}
  }
- animateStreet(now);
+ animateStreet(now);drawCrowd();
  const dusk=s.run?clamp((s.run.t-35)/28,0,1):0;
  const morning=s.run?Math.max(0,1-s.run.t/16):.24;
  sun.intensity=2.01-dusk*.94-morning*.24;
@@ -410,7 +415,7 @@ function animateWorld(now){
   a.scale.setScalar(.066+t*.184);a.material.opacity=(cooking?.75:.235)*Math.sin(PI*t)
  }
  for(const light of pendantLights)light.intensity=dusk*1.34;
- renderer.render(world,camera);dirtyFrame=false;
+ renderBistro(dusk,morning);dirtyFrame=false;
  if(gl.fenceSync)frameFence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
  projectGuide();const labels=projectTickets();
  for(let i=floats.length-1;i>=0;i--){
@@ -426,4 +431,4 @@ function animateWorld(now){
   a.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-100%)';a.style.opacity=Math.min(1,(1-t)*3)
  }
 }
-scene.addEventListener('webglcontextrestored',()=>{frameFence=null;renderer.shadowMap.needsUpdate=true;dirtyFrame=true});
+scene.addEventListener('webglcontextrestored',()=>{frameFence=null;discardBackdrop();renderer.shadowMap.needsUpdate=true;dirtyFrame=true});

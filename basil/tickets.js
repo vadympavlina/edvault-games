@@ -3,7 +3,7 @@ const stages={
  serve:['Подаємо','wait'],eat:['Смакують','check'],dirty:['Прибрати','clean'],clear:['Прибирання','clean']
 };
 let inspected=null;
-const tableNumber=id=>1+s.pieces.filter(capacity).findIndex(t=>t.id===id);
+const tableNumber=id=>s.run?shiftFloor().numbers.get(id):1+s.pieces.filter(capacity).findIndex(t=>t.id===id);
 function updateTickets(){
  const d=s.run;
  $('task').hidden=!building&&!!d;
@@ -15,6 +15,7 @@ function updateTickets(){
   keys.add(key);
   let button=$(key);
   if(!button){
+   ticketRevision++;
    button=document.createElement('button');button.id=key;button.dataset.act='ticket:'+p.id;
    $('orders').append(button);
    const tag=document.createElement('button');tag.id=key+'tag';tag.dataset.act=button.dataset.act;tag.dataset.table=p.table;
@@ -25,38 +26,46 @@ function updateTickets(){
    button.dataset.phase=p.phase;tag.dataset.phase=p.phase;
    button.title=({business:'Подай за 12 секунд, щоб отримати +6 монет',critic:'Відгук має більшу вагу',regular:'За улюблену страву +8 монет',family:'Додаткові чайові +4 монети',student:'Шукає доступні страви',tourist:'Хоче скуштувати страву дня'})[p.kind]||'';
    button.innerHTML='<span class="dish">'+(clean?glyph(stage[1]):r.icon)+'</span><div><small>Столик №'+t+' · '+(p.kind==='neighbor'?'':(visitors[p.kind]||'')+' · ')+(p.name||'Гість')+'</small><strong>'+(clean?'Звільнити стіл':r.name+' ×'+p.n)+'</strong><span>'+stage[0]+'</span></div><em><i></i></em>';
-   tag.innerHTML='<b>№'+t+'</b> '+(['ask','ready','dirty','clear','eat'].includes(p.phase)?glyph(stage[1]):r.icon+' ×'+p.n);
+   tag.innerHTML='<b>№'+t+'</b> '+(['ask','ready','dirty','clear','eat'].includes(p.phase)?glyph(stage[1]):r.icon+'<span>×'+p.n+'</span>');
    tag.setAttribute('aria-label','Столик '+t+', '+r.name+', '+p.n+', '+stage[0]);tag.title='Стіл '+t+' · '+r.name+' ×'+p.n+' · '+stage[0]
   }
   if(p.phase==='cook')button.querySelector('i').style.width=Math.round(p.progress*100)+'%';
   button.classList.toggle('selected',task===p||!$('bubble').hidden&&inspected===p.table);
   tag.classList.toggle('current',task===p&&!['order','cook','ready','pickup'].includes(p.phase))
  }
- for(const b of [...$('orders').children])if(!keys.has(b.id)){$(b.id+'tag').remove();b.remove()}
+ for(const b of [...$('orders').children])if(!keys.has(b.id)){ticketRevision++;$(b.id+'tag').remove();b.remove()}
  if(!$('bubble').hidden&&inspected){
   const piece=s.pieces.find(p=>p.id===inspected);
   if(piece)inspect(piece);else $('bubble').hidden=true
  }
 }
+let lastProjection='',ticketRevision=0,projected=[];
 function projectTickets(){
+ const guide=$('waypoint');
+ const state=[viewVersion,ticketRevision,guide.hidden,guide.style.transform,guide.dataset.label].join();
+ if(state===lastProjection)return floats.length?projected.slice():projected;
+ lastProjection=state;
  const taken=[];
  if(!$('waypoint').hidden){
   const r=$('waypoint').getBoundingClientRect();
   taken.push([r.left+r.width/2,r.bottom])
  }
- for(const tag of $('tags').children){
-  const p=s.pieces.find(t=>t.id===Number(tag.dataset.table));if(!p)continue;
+ const tags=$('tags'),dense=scale3<45&&tags.childElementCount>=6;
+ tags.classList.toggle('dense',dense);
+ const width=dense?51:compact()?80:90,height=dense?30:36;
+ for(const tag of tags.children){
+  const p=s.run&&shiftFloor().byId.get(Number(tag.dataset.table));if(!p)continue;
   let [x,y]=screenAt(p.x+.5,1.37,p.y+.5);
-  const width=compact()?74:90;
   x=Math.round(x);y=Math.round(y);
   for(let i=0;i<taken.length;i++){
-   if(Math.abs(x-taken[i][0])<width&&Math.abs(y-taken[i][1])<36){y=taken[i][1]-36;i=-1}
+   if(Math.abs(x-taken[i][0])<width&&Math.abs(y-taken[i][1])<height){y=taken[i][1]-height;i=-1}
   }
   tag.hidden=x<rail()+width/2||x>W-width/2||y<(compact()?240:98)||y>H-(compact()?165:84);
   if(tag.hidden)continue;
   taken.push([x,y]);tag.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-100%)'
  }
- return taken
+ projected=taken;
+ return floats.length?taken.slice():taken
 }
 
 function ownerPanel(){

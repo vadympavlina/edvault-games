@@ -170,6 +170,7 @@ input{flex:1;padding:11px 14px;border:1px solid #ddd2b7;border-radius:13px;backg
  #toast{bottom:185px}
  #bubble{top:calc(130px + env(safe-area-inset-top))}
  #brand{max-width:45vw}
+ #lvl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  #brand span{min-width:0}
  #money button{padding-inline:3px;font-size:14px}
  #cash .coin{width:17px}
@@ -348,6 +349,12 @@ input{flex:1;padding:11px 14px;border:1px solid #ddd2b7;border-radius:13px;backg
 #day .glyph,.badge .glyph{color:#dd782b;width:26px;height:26px}
 #tags .foodIcon,#tags .glyph{width:22px;height:22px}
 #tags button{display:flex;align-items:center;gap:4px}
+/* У великому залі залишаємо номер і статус, повне замовлення видно у списку. */
+#tags.dense button{width:46px;height:25px;justify-content:center;padding:3px;gap:3px;border-radius:10px}
+#tags.dense b{font-size:10px}
+#tags.dense button span{display:none}
+#tags.dense :is(.foodIcon,.glyph){width:15px;height:15px}
+#tags.dense button:after{width:7px;height:7px;left:calc(50% - 3.5px);bottom:-3px}
 #orders .dish svg{max-width:100%;color:#ac5c28}
 #orders [data-phase=order] div span{color:#ad4e25}
 #orders .dish .glyph{width:24px}

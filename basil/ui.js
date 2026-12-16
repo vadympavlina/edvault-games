@@ -92,8 +92,9 @@ function notifyScene(){
  if($('day').dataset.panel!==page)$('day').dataset.panel=$('daily').dataset.panel=page;
  const d=s.run,clock=d?Math.min(1260,600+Math.floor(d.t*10)):600;
  if($('title').textContent!==s.name)$('title').textContent=s.name;
- const xp=progress(),label='Рівень '+level()+' · '+xp.label;
- if($('lvl').textContent!==label)$('lvl').textContent=label;
+ const xp=progress(),full='Рівень '+level()+' · '+xp.label;
+ const label=compact()?'Рів. '+level()+' · '+(xp.next?xp.label.replace(' / ','/'):s.xp+' XP'):full;
+ if($('lvl').textContent!==label){$('lvl').textContent=label;$('lvl').title=full}
  $('xp').style.width=xp.pct+'%';
  for(const b of $('tools').children){
   const locked=!toolOpen(b.dataset.panel);

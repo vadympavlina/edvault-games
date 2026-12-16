@@ -140,21 +140,46 @@ const missions=[
  ['Пригости 100 гостей',()=>s.life.served,100,250],
  ['Збери всі рецепти',()=>s.learned.length,recipes.length,400]
 ];
-function walkable(x,y,ps=s.pieces){
- return x>=0&&x<width()&&y>=1&&y<depth()&&!(y===2&&x>=3&&x<=4)&&!ps.some(p=>!isMat(p)&&at(p,{x,y}));
+// Під час зміни меблі нерухомі. Індекс і маршрути належать одній зміні,
+// не потрапляють у збереження та перебудовуються після редагування залу.
+const shiftFloors=new WeakMap();
+function shiftFloor(){
+ let map=shiftFloors.get(s.run);
+ if(map)return map;
+ const tables=s.pieces.filter(capacity),blocked=new Set();
+ for(const p of s.pieces)if(!isMat(p))blocked.add(p.y*32+p.x);
+ map={tables,blocked,byId:new Map(tables.map(t=>[t.id,t])),
+  numbers:new Map(tables.map((t,i)=>[t.id,i+1])),paths:new Map(),places:new Map(),staffSeats:new Map()};
+ shiftFloors.set(s.run,map);
+ return map
 }
-// Пошук маршруту до вільної клітинки або до краю столика.
+function walkable(x,y,ps=s.pieces){
+ if(x<0||x>=width()||y<1||y>=depth()||y===2&&(x===3||x===4))return false;
+ if(s.run&&ps===s.pieces)return !shiftFloor().blocked.has(y*32+x);
+ return !ps.some(p=>!isMat(p)&&p.x===x&&p.y===y)
+}
+// Відновлюємо лише знайдений шлях. Кожен виконавець знімає кроки зі своєї копії.
 function route(a,b,near=false,ps=s.pieces){
- const q=[[a,[]]],seen=new Set([a.y*32+a.x]);
+ const paths=s.run&&ps===s.pieces?shiftFloor().paths:null;
+ const key=paths&&[a.x,a.y,b.x,b.y,+near].join();
+ if(paths?.has(key))return paths.get(key)?.slice()??null;
+ const q=[a],parent=[-1],seen=new Set([a.y*32+a.x]);
  for(let j=0;j<q.length;j++){
-  const [pos,path]=q[j];
-  if(dist(pos,b)<=(near?1:0))return path;
+  const pos=q[j];
+  if(dist(pos,b)<=(near?1:0)){
+   const path=[];
+   for(let i=j;i>0;i=parent[i])path.push(q[i]);
+   path.reverse();
+   if(paths)paths.set(key,path.slice());
+   return path
+  }
   for(const n of neighbors(pos)){
-   const key=n.y*32+n.x;
-   if(!seen.has(key)&&walkable(n.x,n.y,ps)){seen.add(key);q.push([n,[...path,n]])}
+   const cell=n.y*32+n.x;
+   if(!seen.has(cell)&&walkable(n.x,n.y,ps)){seen.add(cell);q.push(n);parent.push(j)}
   }
  }
- return null;
+ if(paths)paths.set(key,null);
+ return null
 }
 function chairFaces(p,other){
  return seatTurns(p).some(i=>p.x+[0,1,0,-1][i]===other.x&&p.y+[1,0,-1,0][i]===other.y)
@@ -211,11 +236,15 @@ function needsHelp(){
  return !s.run&&s.relief!==s.day&&s.cash<35&&!s.menu.some(i=>plates(recipes[i])>=2)
 }
 function kitchenSeat(i){
+ const saved=s.run?shiftFloor().staffSeats:null;
+ if(saved?.has(i))return saved.get(i);
  const staff=s.staff[i],slot=s.staff.slice(0,i).filter(w=>w.role===staff.role).length;
  if(staff.role==='cook')return {x:2+slot*1.45,y:1};
  const options=[{x:5,y:2},{x:2,y:2},{x:6,y:2},{x:5,y:1},{x:6,y:1},{x:7,y:1},{x:1,y:1}].filter(p=>walkable(p.x,p.y)&&route(pass(),p));
  const n=s.staff.slice(0,i).filter(w=>w.role!=='cook').length;
- return options[n]||pass()
+ const spot=options[n]||pass();
+ if(saved)saved.set(i,spot);
+ return spot
 }
 function startDay(){
  if(s.run||!s.name)return;
@@ -304,9 +333,11 @@ const drive={x:0,z:0};
 function nextTask(d){
  const w=getOwner(d);
  if(w?.tray)return d.parties.find(p=>p.id===w.tray);
- const list=d.parties.filter(p=>commands[p.phase]);
  const priority=d.parties.some(a=>a.phase==='queue')?['ready','dirty','order','ask']:['ready','order','ask','dirty'];
- return priority.map(phase=>list.find(p=>p.phase===phase)).find(Boolean)
+ for(const phase of priority){
+  const task=d.parties.find(p=>p.phase===phase);
+  if(task)return task
+ }
 }
 function pathFor(w,b,near=false){
  const a={x:Math.round(w.x),y:Math.round(w.y)};
@@ -315,7 +346,7 @@ function pathFor(w,b,near=false){
  return at(a,w)?path:[a,...path]
 }
 function targetFor(p){
- return ['order','ready','cook','pickup'].includes(p.phase)||p.takeaway?stationFor(p):s.pieces.find(t=>t.id===p.table)
+ return ['order','ready','cook','pickup'].includes(p.phase)||p.takeaway?stationFor(p):shiftFloor().byId.get(p.table)
 }
 function orderOwner(id){
  const d=s.run,w=getOwner(d),p=d?.parties.find(a=>a.id===id);
@@ -391,7 +422,7 @@ function work(w,d,dt){
  if(w.action==='back'){done();return}
  const p=d.parties.find(a=>a.id===w.job);
  if(!p){done();return}
- const table=s.pieces.find(t=>t.id===p.table);
+ const table=shiftFloor().byId.get(p.table);
  w.timer+=dt;
  w.facing=w.action==='cook'||w.action==='pickup'?Math.PI:table?Math.atan2(table.x-w.x,table.y-w.y):0;
  if(w.action==='take'){
@@ -449,19 +480,26 @@ function tick(dt){
  }
  if(d.offer?.state==='open'&&d.t>49)d.offer.state='closed';
  if(d.arrived<d.count&&(s.opening?!d.parties.length:d.t>=d.next))arrive(d);
+ const floor=shiftFloor();
+ let taken;
  for(const p of d.parties){
-  const t=s.pieces.find(t=>t.id===p.table);
   if(p.phase==='queue'){
-   const available=s.pieces.filter(a=>capacity(a)>=p.n&&!d.parties.some(b=>b.table===a.id&&b.phase!=='gone')).sort((a,b)=>capacity(a)-capacity(b)||dist(a,door())-dist(b,door()));
-   const seat=(p.kind==='regular'&&available.find(a=>a.id===s.fans?.[p.name]?.table))||available[0];
+   taken??=new Set(d.parties.filter(a=>a.phase!=='gone').map(a=>a.table));
+   const preferred=p.kind==='regular'&&s.fans?.[p.name]?.table;
+   let seat;
+   for(const t of floor.tables){
+    if(capacity(t)<p.n||taken.has(t.id))continue;
+    if(t.id===preferred){seat=t;break}
+    if(!seat||capacity(t)<capacity(seat)||capacity(t)===capacity(seat)&&dist(t,door())<dist(seat,door()))seat=t
+   }
    if(!seat){
     if(d.t-p.born>(s.day===1?34:p.kind==='business'?10:14)+Math.min(6,comfort()))lose(p,s.pieces.some(a=>capacity(a)>=p.n)?'Черга':'Замалий стіл');
     continue
    }
    if(!selectDish(p)){lose(p,'Немає продуктів');continue}
-   p.table=seat.id;p.phase='walk';p.path=[door(),...route(door(),seat,true)];p.stand=p.path.at(-1)
+   taken.add(seat.id);p.table=seat.id;p.phase='walk';p.path=[door(),...route(door(),seat,true)];p.stand=p.path.at(-1)
   }else if(p.phase==='walk'&&stepTo(p,dt,2.15))p.phase='ask';
-  else if(p.phase==='eat'&&d.t-p.since>5.4)paid(p,t);
+  else if(p.phase==='eat'&&d.t-p.since>5.4)paid(p,floor.byId.get(p.table));
   else if(p.phase==='exit'&&stepTo(p,dt,2.25))p.phase='gone'
  }
  d.parties=d.parties.filter(a=>a.phase!=='gone');

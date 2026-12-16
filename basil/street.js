@@ -45,7 +45,7 @@ function seasonalGarden(g){
  }
 }
 function cityCar(color){
- const car=group(world);
+ const car=group(moving);
  box(car,0,.28,0,1.68,.388,.78,color,.108);
  box(car,-.085,.602,0,.97,.395,.728,'#33586a',.11);
  box(car,-.085,.794,0,.907,.083,.72,color,.041);
@@ -63,13 +63,16 @@ function cityCar(color){
 }
 const movingCars=[cityCar('#f5a934'),cityCar('#508793')];
 let walkers;
+const quietStreet=matchMedia('(prefers-reduced-motion: reduce)');
 const drops=new T.BufferGeometry(),rainPositions=new Float32Array(240*6);
 drops.setAttribute('position',new T.BufferAttribute(rainPositions,3));
 const rain=new T.LineSegments(drops,new T.LineBasicMaterial({transparent:true,opacity:.62,color:'#e5faff'}));
-rain.frustumCulled=false;world.add(rain);
+rain.frustumCulled=false;moving.add(rain);
 function animateStreet(now){
- const t=now/1000,w=width(),h=depth(),still=building||matchMedia('(prefers-reduced-motion: reduce)').matches;
- walkers??=[3,8,11].map(n=>character(world,n,null));
+ const t=now/1000,w=width(),h=depth(),still=building||quietStreet.matches;
+ walkers??=[3,8,11].map(n=>{
+  const a=character(cast,n,null);prepareRig(a);return a
+ });
  movingCars.forEach((car,i)=>{
   car.visible=!still;
   car.position.set(i?w+4.76:(t*3.31)%(w+24)-12,-.412,i?h+12-(t*3.02+12)%(h+24):h+3.56);

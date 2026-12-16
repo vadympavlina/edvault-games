@@ -365,7 +365,7 @@ function refreshMenuDisplay(){
  if(chalkTexture.userData.key!==key){
   const canvas=chalkTexture.image;
   paintMenu(canvas.getContext('2d'),canvas.width,canvas.height);
-  chalkTexture.userData.key=key;chalkTexture.needsUpdate=true
+  chalkTexture.userData.key=key;chalkTexture.needsUpdate=true;viewVersion++
  }
  if(counterDisplay&&counterDisplay.userData.dish!==s.menu[0]){
   for(const child of [...counterDisplay.children])release(child);
