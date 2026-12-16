@@ -138,6 +138,14 @@ function food(p,x,y,z,dish=-1,scale=1){
  const a=group(p,x,y,z);a.scale.setScalar(scale);
  cylinder(a,0,.019,0,.122,.033,white,.73);ring(a,0,.036,0,.1,.006,'#ecd6b3');
  if(dish<0)return;
+ if(dish===starterDish.id){
+  for(let i=0;i<10;i++){
+   const angle=i*2.4;
+   ball(a,Math.sin(angle)*.061,.06,Math.cos(angle)*.06,.047,.025,.041,i%2?'#67ac35':'#98c745',8);
+   if(i%2)ball(a,Math.cos(angle)*.054,.092,Math.sin(angle)*.054,.032,.027,.032,'#ef492c',8)
+  }
+  return
+ }
  if(dish>10){
   const visual=[2,1,3,3,4,5,8,6,7,7,8,10,2,9][dish-11];
   if(dish===11){
@@ -267,12 +275,14 @@ function cabinetry(g,x,z,w,d,h){
  box(g,x,h,z,w+.009,.077,d+.064,slab(),.023)
 }
 function kitchen3(g){
- const w=width(),dark=themes[s.theme][2];
+ const w=width(),dark=themes[s.theme][2],slots=stations();
  for(let i=0;i<w;i++){
+  const key=s.gear.find(k=>slots[k]===i);
+  if(!s.expand&&!key&&i!==slots.board&&i!==4)continue;
   const a=group(g,i+.5,0,.425);
-  profUnit(a,({1:'oven',2:'stove',5:'coffee',6:'grill',7:'cold'})[i]);
-  if(i===w-1||i===7&&s.gear.includes('cold')){
-   box(a,0,.831,0,.896,1.662,.751,i===7?'#9ac8ba':'#d1e4ce',.072);
+  profUnit(a,key);
+  if(key==='cold'){
+   box(a,0,.831,0,.896,1.662,.751,'#9ac8ba',.072);
    box(a,0,1.093,.38,.82,1.001,.067,'#f9e9c7',.031);
    box(a,0,.998,.42,.664,.768,.03,'#37706d',.022);
    for(const y of [.68,.98,1.261]){
@@ -285,7 +295,7 @@ function kitchen3(g){
    print(a,0,1.475,.429,.58,.146,'FRESCO',dark);continue
   }
   cabinetry(a,0,0,1,.756,.551,i%2?'#bd743b':wood);
-  if(i===2||i===6&&s.gear.includes('grill')){
+  if(key==='stove'||key==='grill'){
    box(a,0,.597,0,.915,.04,.66,iron,.018);
    box(a,0,.30,.461,.91,.49,.126,'#879998',.02);
    box(a,0,.238,.533,.75,.261,.04,'#34343d',.02);
@@ -302,25 +312,27 @@ function kitchen3(g){
     box(a,j*.212,.75,.12,.412,.03,.047,iron);
     for(let v=0;v<4;v++)ball(a,j*.212+Math.cos(v*2)*.083,.809,.12+Math.sin(v*2)*.082,.025,.016,.025,v%2?leaf:cream,6)
    }
-  }else if(i===1&&s.gear.includes('oven')){
+  }else if(key==='oven'){
    ball(a,0,.63,-.04,.427,.49,.39,'#c0532a',18);
    box(a,0,.739,.294,.58,.298,.21,'#87311c',.057);
    box(a,0,.73,.405,.497,.246,.024,'#51271e',.011);box(a,0,.69,.424,.427,.094,.021,'#ff8d2b');
    cylinder(a,0,1.131,-.11,.111,.30,iron)
-  }else if(i===5&&s.gear.includes('coffee')){
+  }else if(key==='coffee'){
    box(a,0,.79,0,.7,.411,.441,red,.064);box(a,0,.826,.206,.598,.201,.081,iron,.019);
    for(let j=-1;j<=1;j++)cylinder(a,j*.17,.874,.249,.032,.024,gold).rotation.x=PI/2;
    food(a,0,.619,.3,3,.83);
    box(a,0,1.001,0,.67,.026,.36,gold)
-  }else if(i===4){
+  }else if(i===4&&s.expand){
    box(a,0,.594,0,.742,.019,.464,iron,.008);
    box(a,0,.605,0,.647,.012,.389,'#638f95');
    rod(a,[0,.59,-.25],[0,.911,-.25],.026,iron);rod(a,[0,.911,-.25],[0,.911,0],.026,iron);
    cylinder(a,0,.882,0,.027,.074,'#a59368')
-  }else if(i===3||i===6){
+  }else if(i===slots.board){
    box(a,0,.614,.05,.751,.052,.39,oak,.02);
    for(let v=0;v<6;v++)ball(a,-.245+.109*v,.672,.05+Math.sin(v)*.075,.068,.053,.055,v%2?'#e94425':'#80ad2a',8);
    box(a,.21,.684,.173,.249,.014,.047,iron)
+  }else if(!s.expand){
+   for(let j=0;j<3;j++)food(a,0,.6+.039*j,.1)
   }else if(i===0||i===7)plant(a,0,.6,0,.68);
   else{
    for(let v=0;v<5;v++)food(a,-.22,.6+.039*v,.123);
@@ -336,11 +348,12 @@ function kitchen3(g){
  box(counter,0,.693,0,2,.026,.798,slab(),.012);
  box(counter,0,.326,.388,1.05,.32,.055,cream,.022);
  print(counter,0,.33,.423,.97,.263,s.name.toUpperCase(),dark);
+ if(!s.expand)return;
  box(counter,-.66,.75,.07,.39,.087,.34,iron,.018);
  const term=group(counter,-.66,.918,.05);term.rotation.x=-.29;
  box(term,0,0,0,.403,.301,.065,iron,.027);box(term,0,0,.035,.352,.246,.009,'#91c2aa');
  for(let i=0;i<3;i++)box(term,-.055,.058-.06*i,.043,.181,.027,.005,cream);
- food(counter,.114,.719,.069,5,1.38);
+ food(counter,.114,.719,.069,s.menu[0],1.38);
  plant(counter,.764,.714,0,.54,'flowers')
 }
 function chalk(p,x){
@@ -372,7 +385,7 @@ function wall3(root,len,windows){
   box(root,x,1,.041,.15,2.12,.191,dark,.014);box(root,x,2.075,.041,.237,.121,.221,oak,.018)
  }
  if(windows){
-  const count=len>8?4:3;
+  const count=len>8?4:len<6?2:3;
   for(let j=0;j<count;j++){
    const step=(len-.22)/count,w=step-.27;
    const bay=group(root,.11+step*(j+.5),0,0);
@@ -398,27 +411,32 @@ function wall3(root,len,windows){
  }else{
   for(let z=0;z<4;z++)for(let k=0;k<len*4;k++)box(root,k*.25+.125,.308+z*.21,.028,.243,.203,.041,[(k+z)%2?'#a6c6a2':'#c9d9b4'][0]);
   chalk(root,.931);
-  box(root,2.37,1.765,.186,1.19,.289,.444,'#416561',.029);
-  box(root,2.37,1.603,.271,1.36,.076,.613,iron,.02);
-  box(root,2.37,1.567,.269,1.409,.03,.622,gold);
-  rod(root,[3.18,1.801,.136],[4.57,1.801,.136],.021,iron);
-  for(let j=0;j<4;j++){
-   const x=3.311+j*.338;
-   box(root,x,1.623,.127,.039,.395,.04,iron);
-   cylinder(root,x,1.349,.137,.155,.083,j%2?'#bd5829':iron,1.14).rotation.x=PI/2;
-   cylinder(root,x,1.349,.195,.127,.028,j%2?'#ef9551':'#655754').rotation.x=PI/2
+  if(s.gear.includes('stove')){
+   box(root,2.37,1.765,.186,1.19,.289,.444,'#416561',.029);
+   box(root,2.37,1.603,.271,1.36,.076,.613,iron,.02);
+   box(root,2.37,1.567,.269,1.409,.03,.622,gold);
+   if(s.expand){
+    rod(root,[3.18,1.801,.136],[4.57,1.801,.136],.021,iron);
+    for(let j=0;j<4;j++){
+     const x=3.311+j*.338;
+     box(root,x,1.623,.127,.039,.395,.04,iron);
+     cylinder(root,x,1.349,.137,.155,.083,j%2?'#bd5829':iron,1.14).rotation.x=PI/2;
+     cylinder(root,x,1.349,.195,.127,.028,j%2?'#ef9551':'#655754').rotation.x=PI/2
+    }
+   }
   }
-  const sign=group(root,5.863,1.489,.115);
+  const sign=group(root,s.expand?5.863:4.26,1.489,.115);
   box(sign,0,0,0,2.212,.804,.112,oak,.052);box(sign,0,0,.053,2.117,.716,.052,dark,.023);
   print(sign,0,.063,.089,1.86,.393,s.name.toUpperCase(),'#ffe4a6');
   print(sign,0,-.167,.089,.891,.176,'•  BISTRO  •');
-  for(let i=0;i<2;i++){
+  if(s.expand)for(let i=0;i<2;i++){
    box(root,(len+7)/2,1.225+i*.464,.155,len-7.37,.068,.286,wood);
    for(let j=0;j<(len-7.6)*6;j++)bottle(root,7.327+j*.164,1.262+i*.465,.174,[mint,red,green,gold][(i+j)%4],.186+.054*(j%3))
   }
  }
- for(let i=0;i<3;i++){
-  const x=len*(i+.5)/3,z=windows?.806:.724;
+ const lamps=len<=6?2:3;
+ for(let i=0;i<lamps;i++){
+  const x=!windows&&!s.expand&&i===1?5.63:len*(i+.5)/lamps,z=windows?.806:.724;
   const a=group(root,x,2.035,z);
   rod(a,[0,0,-z],[0,0,0],.022,iron);
   pendant(a,dark)

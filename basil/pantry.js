@@ -13,7 +13,7 @@ for(const [key,p] of Object.entries(produce)){
 }
 occasions.forEach((o,i)=>o[2]=glyph(['sun','owner','coffee','oven','cold','gift','wait','tag','leaf','gift','grill','cold','leaf'][i]));
 function market(){
- const relief=needsHelp()?row(glyph('gift'),'Допомога для бістро','Додамо борошно й томати для 8 порцій.',btn('Отримати','relief')):'';
+ const relief=needsHelp()?row(glyph('gift'),'Допомога для бістро','Додамо томати й зелень для 8 порцій салату.',btn('Отримати','relief')):'';
  return relief+row(glyph('wait'),'Автодокупівля','Якщо продуктів бракує, доставка коштує ще 1 монету за одиницю.',btn(s.auto?'Увімкнено':'Вимкнено','auto',false,s.auto?'':'soft'))+
  '<div class="pantry">'+Object.entries(ingredients).map(([k,[title,art]])=>{
   const stock=s.stock[k],needed=s.menu.some(i=>recipes[i].needs.includes(k));
@@ -26,13 +26,13 @@ function featureDish(){
  return '<div class="special">'+r.icon+'<div><small>Страва дня · '+event[0]+'</small><h3>'+r.name+'</h3><p>Вищий попит і +'+tipBonus(r)+' мон. за порцію з урахуванням події.</p></div></div>'
 }
 function menuPage(){
- const filters={all:'Усі',active:'У меню',available:'Вивчити',stove:'Плита',coffee:'Напої',oven:'Випічка',cold:'Десерти',grill:'Гриль'};
- const valid=r=>menuFilter==='all'||r.gear===menuFilter||menuFilter==='active'&&s.menu.includes(r.id)||menuFilter==='available'&&!s.learned.includes(r.id)&&level()>=r.level&&s.gear.includes(r.gear);
+ const filters={all:'Усі',active:'У меню',available:'Вивчити',board:'Без техніки',stove:'Плита',coffee:'Напої',oven:'Випічка',cold:'Десерти',grill:'Гриль'};
+ const valid=r=>menuFilter==='all'||r.gear===menuFilter||menuFilter==='active'&&s.menu.includes(r.id)||menuFilter==='available'&&!s.learned.includes(r.id)&&level()>=r.level&&equipped(r.gear);
  const list=recipes.filter(valid);
  return featureDish()+'<div class="filters dishFilters">'+Object.entries(filters).map(([k,v])=>'<button data-act="filter:'+k+'" aria-pressed="'+(k===menuFilter)+'">'+v+'</button>').join('')+'</div>'+
  (!list.length?intro('Немає доступних рецептів','Відкрий нову техніку або перейди на наступний рівень.')+link('Розвиток','grow'):'')+
  '<div class="cookbook">'+list.sort((a,b)=>Number(s.learned.includes(b.id))-Number(s.learned.includes(a.id))).map(r=>{
-  const have=s.learned.includes(r.id),on=s.menu.includes(r.id),equip=s.gear.includes(r.gear),ready=level()>=r.level,featured=r.id===specialId();
+  const have=s.learned.includes(r.id),on=s.menu.includes(r.id),equip=equipped(r.gear),ready=level()>=r.level,featured=r.id===specialId();
   const needs=r.needs.map(k=>'<span title="'+ingredients[k][0]+'" class="'+(!s.stock[k]?'low':'')+'">'+ingredients[k][1]+s.stock[k]+'</span>').join('');
   const action=have?btn(on?'Зняти з меню':'Додати в меню','toggle:'+r.id,false,on?'soft':''):!ready?btn('Рівень '+r.level,'',true):!equip?link(gear[r.gear][0],'grow'):btn('Вивчити '+money(r.fee),'learn:'+r.id);
   const stats=gear[r.gear][0]+' · '+Number(cookTime(r).toFixed(1))+' с';

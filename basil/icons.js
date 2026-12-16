@@ -8,6 +8,7 @@ const glyphs={
  target:'M21 12a9 9 0 1 1-9-9M17 12a5 5 0 1 1-5-5m0 5 9-9m-4 0v4h4',
  gift:'M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8Q2 7 6 3q4-3 6 5Zm0 0q10-1 6-5-4-3-6 5',
  clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0m-9-5v5l4 2',
+ board:'M3 8h18v13H3zM10 8V5a2 2 0 0 1 4 0v3M7 12v5m4-5v5m4-5v5',
  stove:'M3 4h18v17H3zM3 10h18M7 7h1m4 0h1m4 0h1M7 14h10',
  oven:'M2 20h20v-6a10 10 0 0 0-20 0zm5 0v-5a5 5 0 0 1 10 0v5',
  grill:'M3 11h18a9 8 0 0 1-18 0m5 7-2 4m10-4 2 4M7 3q-2 2 0 4m5-4q-2 2 0 4m5-4q-2 2 0 4',
@@ -28,7 +29,10 @@ function foodIcon(id){
  let content='<circle cx="20" cy="21" r="17" fill="#fffdf3" stroke="#d9b58a" stroke-width="1.5"/>';
  const path=(d,color,stroke='',width=1)=>'<path fill="'+color+'" d="'+d+'" stroke="'+(stroke||'none')+'" stroke-width="'+width+'" stroke-linecap="round"/>';
  const disc=(x,y,r,fill)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'"/>';
- if([0,6,10,18].includes(id)){
+ if(id===starterDish.id){
+  for(let i=0;i<9;i++)content+=disc(20+Math.sin(i*2.4)*8,21+Math.cos(i*2.4)*8,5.3,i%2?'#63a93d':'#98c745');
+  for(const [x,y] of [[14,17],[25,15],[22,26],[12,26],[30,23]])content+=disc(x,y,4.2,'#da4529')+disc(x-1,y-1,2.5,'#ff7650')+disc(x-1.4,y-1.6,1,'#ffd898')
+ }else if([0,6,10,18].includes(id)){
   content+='<g transform="rotate(-32 20 20)"><rect x="6" y="14" width="28" height="16" rx="6" fill="#ae5c28"/><rect x="6" y="11" width="28" height="15" rx="6" fill="#f1b457"/>';
   if(id===0)for(let i=0;i<7;i++)content+=disc(11+i*3,16+i%2*5,3,['#ca3a21','#5c8837','#e04431'][i%3]);
   if(id===6)for(let i=0;i<5;i++)content+=disc(11+i*4,17+(i%2)*3,1.9,'#786036');

@@ -4,7 +4,7 @@ const ingredients={
  milk:['Молоко','',3],bean:['Кава','',4],berry:['Ягоди','',4],fish:['Риба','',6]
 };
 const gear={
- stove:['Плита','',0,1],coffee:['Кавомашина','',120,1],oven:['Піч для піци','',215,2],
+ board:['Дошка','',0,1],stove:['Плита','',70,1],coffee:['Кавомашина','',120,1],oven:['Піч для піци','',215,2],
  cold:['Морозильник','',290,3],grill:['Гриль','',335,4]
 };
 const recipes=[
@@ -32,8 +32,12 @@ const recipes=[
  ['Тірамісу','','cold',['bean','milk','cheese','flour'],48,115,4,6],
  ['Бургер на грилі','','grill',['flour','cheese','leaf','fish'],54,135,4,6],
  ['Овочі на грилі','','grill',['tomato','leaf','cheese'],34,75,4,4],
- ['Рибні шпажки','','grill',['fish','tomato','leaf'],52,140,5,6]
+ ['Рибні шпажки','','grill',['fish','tomato','leaf'],52,140,5,6],
+ ['Томатний салат','','board',['tomato','leaf'],16,0,1,2]
 ].map(([name,icon,gear,needs,price,fee,level,time],id)=>({id,name,icon,gear,needs,price,fee,level,time,cost:needs.reduce((n,k)=>n+ingredients[k][2],0)}));
+// Дошка є частиною стільниці. Вона не потребує купівлі чи оновлень.
+const starterDish=recipes.find(r=>r.gear==='board');
+const equipped=k=>k==='board'||s.gear.includes(k);
 const pieces={
  t1:['Столик на 1',45,1],t2:['Столик на 2',75,2],t3:['Столик на 3',115,3],t4:['Столик на 4',160,4],
  fig:['Фікус',35,0,1],pot:['Лимонне дерево',65,0,2],flowers:['Квіти',50,0,1],lamp:['Торшер',55,0,1],case:['Вітрина',105,0,3],
@@ -67,18 +71,22 @@ const occasions=[
  ['Зимові канікули','Гості купують гарячі напої та супи з доплатою 8 монет.',''],
  ['Свято врожаю','Страви з томатами й ягодами приносять по 5 додаткових монет.','']
 ];
+// Спершу обираємо події, для яких вистачає одного столика й салату.
+const starterEvents=[5,7,8,6];
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-function fresh(){
- return {self:{},outfits:{},special:null,design:designDefaults(),upgrades:{},assist:false,relief:0,v:1,name:'Базилік',theme:0,cash:560,xp:0,day:1,rating:4.5,expand:0,
- pieces:[['fig',0,2],['t2',1,3],['t1',1,5],['t3',3,4],['t2',5,3],['t4',6,5],['t2',7,2],['flowers',0,6],['pot',8,4],['lamp',5,6],['case',8,2]].map(([type,x,y],i)=>({id:i+1,type,x,y,r:i%2})),
- seq:11,gear:['stove'],learned:[0,1],menu:[0,1],prices:recipes.map(r=>r.price),auto:true,
- stock:{flour:25,tomato:25,cheese:16,leaf:6,milk:4,bean:4,berry:0,fish:0},
+function fresh(name=''){
+ return {self:{},outfits:{},special:null,design:designDefaults(),upgrades:{},assist:false,relief:0,v:2,name,opening:true,theme:0,cash:10,xp:0,day:1,rating:4.5,expand:0,
+ pieces:[{id:1,type:'t2',x:2,y:3,r:1,style:0}],
+ seq:1,gear:[],learned:[starterDish.id],menu:[starterDish.id],prices:recipes.map(r=>r.price),auto:true,
+ stock:{flour:0,tomato:8,cheese:0,leaf:8,milk:0,bean:0,berry:0,fish:0},
  staff:[],
  life:{served:0,income:0,tips:0},expenses:0,goals:[],last:null,run:null,history:[],sound:true};
 }
 const saveKey='edvault-basil-bistro-v1';
 function loadGame(){
- try{const v=JSON.parse(localStorage.getItem(saveKey));if(v?.v===1&&Array.isArray(v.pieces)&&v.stock){
+ try{const v=JSON.parse(localStorage.getItem(saveKey));if([1,2].includes(v?.v)&&Array.isArray(v.pieces)&&v.stock){
+  // У версії 1 початковий зал мав розмір 9 × 7. Не звужуємо вже облаштовані зали.
+  if(v.v===1){v.expand=(v.expand||0)+1;v.v=2}
   // Старі збереження могли не мати кута, стилю або актуального лічильника.
   v.seq=Number.isSafeInteger(v.seq)?v.seq:0;
   for(const p of v.pieces){
@@ -105,11 +113,14 @@ function loadGame(){
 }
 let s=loadGame(),storageFail=false;
 function save(){
+ if(!s.name)return;
  try{localStorage.setItem(saveKey,JSON.stringify(s))}catch{if(!storageFail){storageFail=true;toast('Сховище недоступне. Гра триває без збереження.')}}
 }
-const level=()=>1+Math.floor(s.xp/75), width=()=>9+s.expand,depth=()=>7+s.expand,
+// Ширина, глибина, ціна та рівень для переходу до наступного залу.
+const halls=[[6,5,165,2],[9,7,300,2],[10,8,625,3],[11,9,990,4],[12,10]];
+const level=()=>1+Math.floor(s.xp/75), width=()=>halls[s.expand][0],depth=()=>halls[s.expand][1],
  door=()=>({x:3,y:depth()-1}), pass=()=>({x:4,y:1}),
- eventId=(day=s.day)=>day===1?0:1+(day-2)%(occasions.length-1),
+ eventId=(day=s.day)=>day===1?0:(!s.expand&&starterEvents[day-2])||1+(day-2)%(occasions.length-1),
  unit=k=>eventId()===5?Math.max(1,Math.round(ingredients[k][2]*.75)):ingredients[k][2],
  capacity=p=>pieces[p.type][2], comfort=()=>s.pieces.reduce((a,p)=>a+(pieces[p.type][3]||0),0),
  seats=()=>s.pieces.reduce((n,p)=>n+capacity(p),0),
@@ -125,7 +136,7 @@ const missions=[
  ['Облаштуй 16 місць',seats,16,120],
  ['Додай затишку',comfort,10,130],
  ['Зароби 150 на чайових',()=>s.life.tips,150,140],
- ['Розшир ресторан',()=>s.expand,1,180],
+ ['Розшир зал до 10 × 8',()=>Math.max(0,s.expand-1),1,180],
  ['Пригости 100 гостей',()=>s.life.served,100,250],
  ['Збери всі рецепти',()=>s.learned.length,recipes.length,400]
 ];
@@ -207,11 +218,15 @@ function kitchenSeat(i){
  return options[n]||pass()
 }
 function startDay(){
- if(s.run)return;
+ if(s.run||!s.name)return;
  if(!s.pieces.some(p=>capacity(p)))return toast('Додай хоча б один столик');
  if(!s.menu.length)return toast('Спочатку обери страви в меню');
  if(!s.menu.some(i=>plates(recipes[i])||s.auto&&shortage(recipes[i],1)<=s.cash)){openPanel('stock');toast('Потрібні продукти для першого замовлення');return}
- const count=Math.min((s.assist?7:5)+s.expand*2+s.staff.filter(a=>s.assist||a.role==='cook'&&!s.self.order||a.role==='wait'&&(!s.self.ready||!s.self.ask)).length*4+Math.min(6,s.day-1),23,7+level()+s.expand*2+(eventId()===3?3:0)+Math.round(s.rating-4));
+ const tables=s.pieces.filter(capacity).length,extra=Math.max(0,s.expand-1)*2;
+ const helpers=s.staff.filter(a=>s.assist||a.role==='cook'&&!s.self.order||a.role==='wait'&&(!s.self.ready||!s.self.ask)).length;
+ const demand=7+level()+extra+(eventId()===3?3:0)+Math.round(s.rating-4);
+ const pace=(s.assist?7:5)+extra+helpers*4+Math.min(6,s.day-1);
+ const count=s.opening?2:Math.min(s.expand?23:2*tables+1,pace,demand);
  s.run={offer:null,t:0,next:0,count,arrived:0,serial:0,parties:[],served:0,miss:0,sales:0,tips:0,supply:0,orders:{},reasons:{},xp:0,wages:wages(),stars:0,
  workers:s.staff.map((w,i)=>({...w,id:i,...kitchenSeat(i),path:[],job:null,action:'idle'})).concat({...owner(),id:-1,x:4,y:1,path:[],job:null,action:'idle'})};
  save();drawWorld();notifyScene();tone('open');
@@ -235,7 +250,14 @@ function selectDish(p){
  return true;
 }
 function arrive(d){
- const n=eventId()===1?pick([2,3,3,4]):eventId()===6?2:s.day===1?[2,1,3,2,1,2,3,1,2][d.arrived%9]:d.arrived<4?[2,1,3,2][d.arrived]:pick([1,1,2,2,2,3,3,4]);
+ let requested;
+ if(s.opening)requested=[1,2][d.arrived];
+ else if(eventId()===1)requested=pick([2,3,3,4]);
+ else if(eventId()===6)requested=2;
+ else if(s.day===1)requested=[2,1,3,2,1,2,3,1,2][d.arrived%9];
+ else requested=d.arrived<4?[2,1,3,2][d.arrived]:pick([1,1,2,2,2,3,3,4]);
+ // У малому залі приймаємо бронювання лише на наявні місця.
+ const n=s.expand===0?Math.min(requested,Math.max(...s.pieces.map(capacity))):requested;
  d.parties.push({id:++d.serial,n,phase:'queue',born:d.t,look:Math.floor(Math.random()*16),path:[],x:3,y:depth()});
  d.arrived++;d.next=d.t+((eventId()===3?52:56)/d.count)*(.87+Math.random()*.25)
 }
@@ -268,8 +290,8 @@ function paid(p,t){
 // Один власник, одна таця. Стан столика резервує роботу за виконавцем.
 const commands={ask:'Прийняти',order:'Готувати',ready:'Забрати',tray:'Подати',dirty:'Прибрати'};
 const getOwner=d=>d?.workers.find(a=>a.role==='owner');
-const stations={stove:2,coffee:5,oven:1,cold:7,grill:6};
-const stationFor=p=>({x:stations[recipes[p.dish].gear],y:1});
+const stations=()=>({board:3,stove:2,coffee:5,oven:1,cold:s.expand?7:4,grill:s.expand?6:0});
+const stationFor=p=>({x:stations()[recipes[p.dish].gear],y:1});
 const manual=d=>!!d&&!s.assist&&d.t<66&&!!getOwner(d);
 const drive={x:0,z:0};
 function nextTask(d){
@@ -409,13 +431,14 @@ function acceptOffer(){
 }
 function tick(dt){
  const d=s.run;if(!d)return;
- d.t+=dt;
- if(!d.offer&&d.t>=15){
+ // Урок не забирає час, поки гравець розглядається або читає підказку.
+ if(!s.opening||s.assist||getOwner(d).job||!nextTask(d))d.t+=dt;
+ if(!s.opening&&!d.offer&&d.t>=15){
   const r=recipes[pick(s.menu)];
   d.offer={dish:r.id,n:3+s.day%3,price:r.price+4,state:'open'};
  }
  if(d.offer?.state==='open'&&d.t>49)d.offer.state='closed';
- if(d.t>=d.next&&d.arrived<d.count)arrive(d);
+ if(d.arrived<d.count&&(s.opening?!d.parties.length:d.t>=d.next))arrive(d);
  for(const p of d.parties){
   const t=s.pieces.find(t=>t.id===p.table);
   if(p.phase==='queue'){
@@ -444,5 +467,5 @@ function finishDay(){
  s.cash+=aid-d.wages;
  s.last={extra:d.extra||0,takeaway:d.offer?.earned||0,day:s.day,net,aid,market:s.expenses,served:d.served,miss:d.miss,sales:d.sales,tips:d.tips,supply:d.supply,wages:d.wages,xp:d.xp,reasons:d.reasons,orders:d.orders};
  s.history.unshift(s.last);s.history.length=Math.min(7,s.history.length);
- s.day++;s.special=null;s.expenses=0;s.run=null;save();drawWorld();tone('level');openPanel('report');
+ s.opening=false;s.day++;s.special=null;s.expenses=0;s.run=null;save();drawWorld();tone('level');openPanel('report');
 }

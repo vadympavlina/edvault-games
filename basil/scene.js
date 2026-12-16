@@ -374,6 +374,7 @@ function animateWorld(now){
  for(let i=0;i<steam.length;i++){
   const t=(now*.0008+i*.253)%1,a=steam[i];
   a.position.set(2.5+(i%2?.21:-.21)+Math.sin(t*6+i)*.044,.835+t*.61,.555);
+  a.visible=s.gear.includes('stove');
   a.scale.setScalar(.066+t*.184);a.material.opacity=(cooking?.75:.235)*Math.sin(PI*t)
  }
  for(const light of pendantLights)light.intensity=dusk*1.34;

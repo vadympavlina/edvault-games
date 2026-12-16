@@ -13,7 +13,7 @@ function readDrive(){
 }
 const movement=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
 document.addEventListener('keydown',e=>{
- if(!manual(s.run)||panel.open||e.metaKey||e.ctrlKey||e.altKey)return;
+ if(!manual(s.run)||panel.open||welcome.open||e.metaKey||e.ctrlKey||e.altKey)return;
  if(movement.includes(e.code)){
   e.preventDefault();e.stopImmediatePropagation();held.add(e.code);$('bubble').hidden=true;readDrive()
  }else if(e.code==='KeyE'||e.code==='Space'&&e.target===document.body){
@@ -100,5 +100,5 @@ function projectGuide(){
  }
 }
 function boostName(r){
- return ({coffee:'Збити',oven:'Підпекти',grill:'Перевернути',cold:'Змішати',stove:'Помішати'})[r.gear]
+ return ({board:'Нарізати',coffee:'Збити',oven:'Підпекти',grill:'Перевернути',cold:'Змішати',stove:'Помішати'})[r.gear]
 }

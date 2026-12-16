@@ -12,7 +12,18 @@ async function game(options){
  p.on('pageerror',e=>errors.push(e.message));
  p.on('response',r=>{if(r.status()>=400)errors.push(r.url())});
  await p.goto(url);
+ // Перевіряємо попередній набір меблів і ціни на збереженні з версії 1.
+ await p.evaluate(()=>{
+  const v=fresh('Базилік');
+  delete v.opening;
+  Object.assign(v,{v:1,seq:11,cash:560,gear:['stove'],learned:[0,1],menu:[0,1]});
+  v.pieces=[['fig',0,2],['t2',1,3],['t1',1,5],['t3',3,4],['t2',5,3],['t4',6,5],['t2',7,2],['flowers',0,6],['pot',8,4],['lamp',5,6],['case',8,2]]
+   .map(([type,x,y],i)=>({id:i+1,type,x,y,r:i%2}));
+  localStorage.setItem(saveKey,JSON.stringify(v))
+ });
+ await p.reload();
  await p.waitForFunction(()=>lastRender>0);
+ assert.deepEqual(await p.evaluate(()=>[welcome.open,width(),depth(),s.cash,s.pieces.length]),[false,9,7,560,11]);
  return p;
 }
 try{
@@ -28,7 +39,7 @@ try{
     check(a.children.some(m=>m.visible&&m.userData.baked&&m.geometry.attributes.position.count>0),p.type+' · геометрія')
    }
   }
-  s.sound=false;s.cash=100000;s.expand=3;
+  s.sound=false;s.cash=100000;s.expand=halls.length-1;
   enterBuild();
   const all=Object.keys(pieces);
   check(all.every(k=>Object.values(catalogs).flat().includes(k)),'повнота каталогу');

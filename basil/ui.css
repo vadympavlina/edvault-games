@@ -717,3 +717,78 @@ input{flex:1;padding:11px 14px;border:1px solid #ddd2b7;border-radius:13px;backg
 @media(max-width:879px),(max-height:555px){
  #builder .goodsItem[data-act^="choose:"]{touch-action:pan-x}
 }
+
+/* Вітрина нового бістро. Вивіска масштабується разом із фасадом. */
+#welcome::backdrop{
+ background-color:#e7edd1;
+ background-image:linear-gradient(90deg,#87a65c12 50%,transparent 50%),linear-gradient(#87a65c12 50%,transparent 50%);
+ background-size:54px 54px
+}
+#welcome{
+ width:min(960px,94vw);max-height:95dvh;max-width:none;margin:auto;border:5px solid #fff8de;
+ border-radius:32px;overflow:auto;box-shadow:0 5px 0 #cbb584,0 22px 50px #34432328
+}
+#welcome[open]{display:grid;grid-template-columns:1fr 1fr}
+.storefront{position:relative;overflow:hidden;background:#ffdca0;min-height:100%}
+.storefront>*{position:absolute;inset:0;margin:auto;width:100%;height:auto}
+.storefront svg{font:750 40px Rubik,sans-serif;fill:#fff2bc;letter-spacing:-1px}
+#createBistro{display:block;align-self:center;margin:0;padding:clamp(28px,3.5vw,54px);min-width:0}
+.wordmark{display:flex;align-items:center;gap:9px;color:var(--green);font-size:21px;font-weight:750;letter-spacing:-.6px}
+#question{font-size:clamp(34px,4vw,47px);letter-spacing:-.045em;line-height:1.04;color:#184c38;margin:30px 0 15px;text-wrap:balance}
+#createBistro p{color:#645f4d;font-size:16px;line-height:1.5}
+#createBistro label{display:block;font-weight:650;margin:26px 0 7px;font-size:14px}
+.nameField{display:flex;align-items:center;background:white;border:2px solid #d9d4bf;padding:5px;border-radius:16px}
+.nameField:focus-within{border-color:#548548;box-shadow:0 0 0 3px #91b97131}
+#bistroName{background:transparent;border:0;outline:none;padding:8px 10px;font-size:17px}
+#suggestName{display:grid;place-items:center;width:42px;height:42px;border-radius:10px;background:#e9f1d6;color:#366b43}
+#suggestName:hover{background:#d6eab8}
+#suggestName svg{width:25px;height:25px}
+.create{
+ width:100%;display:flex;align-items:center;justify-content:center;gap:11px;border-radius:16px;
+ background:linear-gradient(#32815a,#236249);box-shadow:0 4px #153e31,inset 0 2px 0 #529667;color:#fffef0;
+ font-weight:680;font-size:18px;padding:16px;margin-top:18px
+}
+.create:hover{filter:brightness(1.07)}
+#keepBistro{width:100%;margin-top:16px;color:var(--green);padding:5px}
+#keepBistro:hover{text-decoration:underline}
+@media(min-width:761px){
+ .storefront{min-height:min(50vw,513px);container-type:size}
+ .storefront>*{width:max(100%,92.6cqh);left:50%;transform:translateX(-50%);right:auto}
+}
+@media(max-width:760px){
+ #welcome{width:min(94vw,454px);border-radius:24px;border-width:4px}
+ #welcome[open]{grid-template-columns:1fr}
+ .storefront{height:clamp(100px,32dvh,76vw);min-height:0}
+ .storefront>*{top:-3%;bottom:auto}
+ #createBistro{padding:clamp(18px,5vw,28px)}
+ #question{font-size:clamp(26px,7.3vw,34px);margin:0 0 10px}
+ #createBistro p{font-size:14px}
+ #createBistro label{margin-top:16px}
+ .wordmark{display:none}
+ .create{font-size:16px;padding:13px;margin-top:14px}
+ .nameField{padding:3px}
+ #bistroName{font-size:16px}
+}
+@media(max-height:490px){
+ #welcome{width:min(510px,95vw)}
+ #welcome[open]{display:block}
+ #createBistro{padding:18px}
+ .storefront,.wordmark{display:none}
+ #question{font-size:26px;margin:0 0 6px}
+ #createBistro p{font-size:13px}
+ #createBistro label{margin:10px 0 5px}
+ .create{padding:10px;margin-top:10px}
+}
+.opening:not(.building) :is(#tools,#task,#stars){display:none}
+.opening:not(.building) #start{min-width:245px}
+.opening #owner{padding:12px}
+.opening #tips{background:#20523e}
+.opening #day small{letter-spacing:0}
+.firstChoices{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.firstChoices>*{flex:1}
+@media(max-width:719px) and (orientation:portrait){
+ .opening:not(.building) #zoom{bottom:calc(90px + env(safe-area-inset-bottom))}
+ .opening:not(.building) #stick{bottom:calc(143px + env(safe-area-inset-bottom))}
+ .opening:not(.building) #dock{bottom:calc(18px + env(safe-area-inset-bottom))}
+ .opening #owner{padding:7px;gap:5px}
+}

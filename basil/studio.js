@@ -59,9 +59,9 @@ function drawThumbnails(keys,pending){
   }
  }finally{renderer.setRenderTarget(null);target.dispose();release(plate);dirtyFrame=true}
 }
-function enterBuild(){
+function enterBuild(tab='look'){
  if(s.run)return toast('Зал можна змінити після закриття');
- building=true;choice=null;undo=[];redo=[];lastScroll=0;section='look';
+ building=true;choice=null;undo=[];redo=[];lastScroll=0;section=tab;
  $('bubble').hidden=true;document.body.classList.add('building');
  $('studioView').hidden=false;$('builder').hidden=false;fitCam(true);buildTools()
 }

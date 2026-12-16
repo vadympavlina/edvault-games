@@ -81,9 +81,12 @@ function ownerPanel(){
     if(!p.boosted)act=btn(boostName(r),'boost')
    }
   }
+  if(s.opening&&!w.job){
+   headline=({ask:p.n===1?'Гість за столиком':'Гості за столиком',order:'Овочі на дошці',tray:'Салат на таці',dirty:'Час прибрати'})[p.phase]||headline
+  }
   note=r.name+' ×'+p.n+(toKitchen&&!headline.includes(spot)?' · '+spot:'')
  }else if(d.parties.some(a=>a.phase==='eat')){
-  headline='Гості смакують';note='Потім прибери столик'
+  headline=d.parties.find(a=>a.phase==='eat').n===1?'Гість смакує':'Гості смакують';note='Потім прибери столик'
  }else if(w.action==='walk'||w.action==='move'){
   headline='У залі';note='Підійди до столика'
  }
