@@ -80,11 +80,17 @@ try{
   }
   await p.waitForFunction(()=>scale>1.4);
   await click('zoom');assert.equal(await p.evaluate(()=>scale),1);
-  const first=await p.evaluate(()=>room);
+  const first=await p.evaluate(()=>room);assert.equal(first,0);
   for(let i=0;i<5;i++){
    const e=await p.evaluate(()=>{
     for(let j=0;j<6&&!round.active.size;j++){
      lastTime=performance.now()-550;advance()
+    }
+    // Компас розташований під майбутньою кнопкою старту. Один дотик
+    // має завершити практику, не активуючи цю кнопку в новому діалозі.
+    if(round.history.length===4&&room===4){
+     round.active.set(room,Night.events.find(event=>event.id==='north'));
+     switchRoom(room,true)
     }
     return round.active.get(room)
    });

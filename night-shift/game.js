@@ -380,6 +380,9 @@ monitor.addEventListener('wheel',e=>{
  const amount=e.deltaMode?Math.sign(e.deltaY)*105:e.deltaY;
  setScale(scale*Math.exp(-amount*.0024),(e.clientX-r.left)/r.width-.5,(e.clientY-r.top)/r.height-.5)
 },{passive:false});
+// Усі жести обробляють Pointer Events. Інакше браузер після останнього дотику
+// може надіслати ще й click на кнопку щойно відкритого діалогу результатів.
+monitor.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 monitor.addEventListener('pointerdown',e=>{
  if(e.button!==0||!playing()||touches.size>=2)return;
  monitor.setPointerCapture(e.pointerId);
