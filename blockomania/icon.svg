@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs><path id="b" d="M1 7Q1 1 7 1H19Q25 1 25 7V19Q25 25 19 25H7Q1 25 1 19Z"/><path id="h" d="M4 12V6Q4 4 7 4h12q3 0 3 3v3Q5 8 4 12Z" fill="white" opacity=".46"/></defs>
+<rect width="64" height="64" rx="15" fill="#291863"/>
+<g transform="translate(5 4)"><g fill="#26dfff"><use href="#b"/><use href="#h"/></g>
+<g fill="#ffa927" transform="translate(28 0)"><use href="#b"/><use href="#h"/></g>
+<g fill="#f85d97" transform="translate(0 29)"><use href="#b"/><use href="#h"/></g>
+<path d="M42 27Q43 39 55 41Q44 43 42 55Q39 43 28 41Q39 39 42 27" fill="#e4ff8b"/></g></svg>

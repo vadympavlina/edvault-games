@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict';
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
+const browser=await chromium.launch({executablePath:process.env.CHROME});
+const url=process.argv[2]||'http://127.0.0.1:8080/';
+const errors=[];
+try{
+ for(const touch of [false,true]){
+  const label=touch?'phone':'desktop';
+  const p=await browser.newPage({viewport:touch?{width:390,height:844}:{width:1440,height:900},hasTouch:touch,isMobile:touch});
+  p.setDefaultTimeout(7500);
+  p.on('pageerror',e=>errors.push(e.message));
+  p.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())});
+  const click=sel=>touch?p.tap(sel):p.click(sel);
+  const act=name=>click('[data-act="'+name+'"]:visible');
+  const get=()=>p.evaluate(()=>structuredClone(state()));
+  const shot=async name=>{
+   if(!process.env.SHOT)return;
+   await p.waitForTimeout(440);
+   await p.screenshot({path:process.env.SHOT+name+'-'+label+'.png'})
+  };
+  await p.goto(url);
+  await click('.slide-nav [aria-label="Блокоманія"]');
+  await p.waitForSelector('.hero [data-play="3"]');
+  await shot('Catalog');
+  await click('.hero [data-heart="3"]');
+  await click('.card [data-open="3"]');
+  assert.equal(await p.locator('#gameTitle').innerText(),'Блокоманія');
+  await click('dialog [data-play="3"]');
+  await p.waitForURL('**/blockomania/');
+  await p.waitForSelector('#board .cell');
+  await p.evaluate(()=>document.fonts.ready);
+  assert.ok(await p.evaluate(()=>['heart','recent'].every(k=>JSON.parse(localStorage.getItem('edvault-games-'+k))[0]===3)));
+  assert.equal(await p.locator('.cell').count(),64);
+  const start=await get();
+  assert.equal(start.moves,0);
+  await shot('Game');
+  const client=await p.context().newCDPSession(p);
+  const send=(type,touchPoints)=>client.send('Input.dispatchTouchEvent',{type,touchPoints});
+  async function dragBar(x,y,lines){
+   const r=await p.locator('#board').boundingBox();
+   const slot=await p.locator('[data-slot="0"]').boundingBox();
+   const from={x:slot.x+slot.width/2,y:slot.y+slot.height/2};
+   const u=r.width/8,to={x:r.x+x*u,y:r.y+y*u+(touch?u/2+Math.min(25,u*.48):0)};
+   if(touch){
+    await send('touchStart',[from]);
+    await send('touchMove',[{x:from.x,y:from.y-u}]);
+    await send('touchMove',[to])
+   }else{
+    await p.mouse.move(from.x,from.y);await p.mouse.down();
+    await p.mouse.move(to.x,to.y,{steps:6})
+   }
+   await p.waitForFunction(n=>document.querySelectorAll('.ready').length===n,lines*8);
+   if(touch)await send('touchEnd',[]);else await p.mouse.up()
+  }
+  await dragBar(1.5,.5,0);
+  assert.deepEqual(await get(),start);
+  await dragBar(4.5,4.5,1);
+  assert.equal((await get()).score,23);
+  await p.reload();
+  assert.equal((await get()).lines,1);
+  await act('undo');
+  assert.deepEqual(await get(),start);
+  await dragBar(.1,1.5,0);
+  assert.equal((await get()).moves,0);
+  await dragBar(7.9,3.5,0);
+  assert.equal((await get()).score,3);
+  await act('undo');
+  await act('hint');
+  assert.equal(await p.locator('.recommended').count(),3);
+  await click('[data-index="35"]');
+  assert.equal((await get()).score,23);
+  await act('undo');
+  await click('[data-slot="0"]');
+  await click('[data-index="36"]');
+  assert.equal((await get()).lines,1);
+  await p.keyboard.press('Control+z');
+  assert.deepEqual(await get(),start);
+  await p.keyboard.press('2');await p.keyboard.press('ArrowDown');await p.keyboard.press('Escape');
+  assert.equal(await p.locator('.chosen').count(),0);
+  await p.keyboard.press('h');await p.keyboard.press('Enter');
+  assert.equal((await get()).score,23);
+  await act('restart');await click('dialog [data-act=close].close');
+  await act('theme');await act('set-lagoon');await act('sound');
+  await act('mode');await act('choose-daily');
+  const daily=await get();
+  assert.equal(daily.mode,'daily');
+  await p.reload();
+  assert.deepEqual(await get(),daily);
+  assert.equal(await p.evaluate(()=>theme==='lagoon'&&!sound),true);
+  await shot('Daily');
+  await act('theme');await act('set-berry');
+  await act('help');await click('dialog .gold');
+  await p.emulateMedia({reducedMotion:'reduce'});
+  await act('hint');await click('.recommended>>nth=0');
+  assert.equal((await get()).moves,1);
+  await act('restart');await click('dialog [data-act=reset]');
+  assert.deepEqual(await get(),daily);
+  await p.evaluate(()=>{
+   const h=G.hint(state());
+   session().game={...state(),moves:G.LIMIT-1,lines:0};
+   select(h.slot);previewAt(h.x,h.y);commit()
+  });
+  await click('dialog [data-act=undo]');
+  assert.equal((await get()).moves,24);
+  await p.evaluate(()=>{
+   session().game=G.create('daily',20261216);
+   for(let i=0;i<G.LIMIT&&G.status(state())==='playing';i++){
+    const m=G.hint(state());
+    select(m.slot);previewAt(m.x,m.y);commit()
+   }
+  });
+  await p.waitForSelector('dialog[open]');
+  assert.match(await p.locator('#heading').textContent(),/виконано/);
+  await shot('Won');
+  await click('dialog [data-act=mode]');await act('choose-classic');
+  assert.equal((await get()).score,23);
+  await p.evaluate(()=>{
+   // Після заповнення єдиного місця для квадрата ходів більше немає.
+   const s=state();
+   s.board=Array.from({length:64},(_,i)=>(Math.floor(i/8)+i)%2);
+   for(const i of [0,1,8,9])s.board[i]=0;
+   s.hand=[{id:G.pieces.findIndex(p=>p.shape==='11/11'),color:2},{id:G.pieces.findIndex(p=>p.shape==='111'),color:1},null];
+   paint()
+  });
+  await click('[data-slot="0"]');await click('[data-index="0"]');
+  await p.waitForSelector('dialog[open]');
+  assert.match(await p.locator('#heading').textContent(),/вільного ходу/);
+  await click('dialog [data-act=undo]');
+  assert.equal((await get()).score,23);
+  await act('restart');await click('dialog [data-act=reset]');
+  assert.equal((await get()).moves,0);
+  assert.equal(await p.evaluate(()=>session().best),27);
+  await p.close();
+  console.log(label,'OK · catalog, drag, tap, keys, hints, undo, storage, modes, themes, results')
+ }
+ assert.deepEqual(errors,[])
+}finally{await browser.close()}

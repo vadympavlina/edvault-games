@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 414 214">
+<defs>
+ <linearGradient id="snow" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".55" stop-color="#f8fbff"/><stop offset=".86" stop-color="#c1dcff"/><stop offset="1" stop-color="#9faeff"/></linearGradient>
+ <linearGradient id="sun" x2=".09" y2="1"><stop stop-color="#fffbc1"/><stop offset=".33" stop-color="#ffe971"/><stop offset=".88" stop-color="#ffba28"/><stop offset="1" stop-color="#ff9324"/></linearGradient>
+ <path id="o" fill-rule="evenodd" d="M35 0Q0 0 0 40T35 80T70 40T35 0M35 21Q46 21 46 40T35 59T24 40T35 21"/>
+ <g id="first" fill-rule="evenodd">
+  <path d="M0 2h59v19H23v9h13q30 0 30 24T37 78H0ZM23 47v13h11q9 0 9-6t-9-7Z"/>
+  <path d="M69 59Q82 58 82 34V2h58v76h-23V23h-13v17q0 40-34 39Z"/>
+  <use href="#o" x="147"/>
+  <path d="M224 2h23v27h5l14-27h25l-21 36 23 40h-27l-14-29h-5v29h-23Z"/>
+  <use href="#o" x="294"/>
+ </g>
+ <g id="last" fill-rule="evenodd">
+  <path d="M0 2h23l17 32L57 2h23v76H58V39L46 62H34L22 39v39H0Z"/>
+  <path d="M85 78l23-76h30l23 76h-24l-3-13h-22l-3 13ZM123 21l-7 26h14Z"/>
+  <path d="M166 2h23v27h19V2h23v76h-23V50h-19v28h-23Z"/>
+  <path d="M240 2h24v76h-24Z"/>
+  <path d="M337 2v76h-23V55h-7l-12 23h-26l16-28q-14-6-14-22 0-26 30-26ZM314 21h-11q-10 0-10 8t10 8h11Z"/>
+ </g>
+ <g id="word"><use href="#first"/><use href="#last" transform="translate(1 88) scale(1.075 1)"/></g>
+</defs>
+<g transform="translate(31 15) skewX(-5)" stroke-linejoin="round">
+ <use href="#word" transform="translate(0 10)" stroke="#170a54" stroke-width="23" fill="#170a54"/>
+ <use href="#word" stroke="#261168" stroke-width="21" fill="#261168"/>
+ <use href="#word" stroke="#6743d0" stroke-width="13" fill="#6743d0"/>
+ <use href="#first" transform="translate(0 6)" fill="#646bd7" stroke="#38309a" stroke-width="4"/>
+ <use href="#first" fill="url(#snow)" stroke="#ffffff" stroke-width="2.6"/>
+ <g transform="translate(1 88) scale(1.075 1)">
+  <use href="#last" transform="translate(0 7)" fill="#dc5d19" stroke="#832f53" stroke-width="5"/>
+  <use href="#last" fill="url(#sun)" stroke="#fff1a2" stroke-width="2.6"/>
+ </g>
+</g>
+</svg>

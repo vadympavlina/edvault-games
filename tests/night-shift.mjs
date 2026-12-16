@@ -10,6 +10,7 @@ try{
   p.on('response',r=>{if(!r.ok())errors.push(r.status()+' '+r.url())});
   const url=process.argv[2]||'http://127.0.0.1:8080/night-shift/';
   await p.goto(new URL('../',url).href);
+  await p.click('.slide-nav [aria-label="Нічна зміна"]');
   await p.waitForSelector('.hero [data-play="2"]');
   if(process.env.SHOT){
    await p.waitForTimeout(700);
