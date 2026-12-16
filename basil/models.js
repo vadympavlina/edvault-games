@@ -275,6 +275,7 @@ function cabinetry(g,x,z,w,d,h){
  box(g,x,h,z,w+.009,.077,d+.064,slab(),.023)
 }
 function kitchen3(g){
+ counterDisplay=null;
  const w=width(),dark=themes[s.theme][2],slots=stations();
  for(let i=0;i<w;i++){
   const key=s.gear.find(k=>slots[k]===i);
@@ -353,14 +354,36 @@ function kitchen3(g){
  const term=group(counter,-.66,.918,.05);term.rotation.x=-.29;
  box(term,0,0,0,.403,.301,.065,iron,.027);box(term,0,0,.035,.352,.246,.009,'#91c2aa');
  for(let i=0;i<3;i++)box(term,-.055,.058-.06*i,.043,.181,.027,.005,cream);
- food(counter,.114,.719,.069,s.menu[0],1.38);
+ counterDisplay=group(counter,.114,.719,.069);
  plant(counter,.764,.714,0,.54,'flowers')
+}
+let chalkTexture,counterDisplay;
+function refreshMenuDisplay(){
+ menuDisplayDirty=false;
+ if(!chalkTexture)return;
+ const key=s.menu.slice(0,3).map(i=>i+':'+s.prices[i]).join();
+ if(chalkTexture.userData.key!==key){
+  const canvas=chalkTexture.image;
+  paintMenu(canvas.getContext('2d'),canvas.width,canvas.height);
+  chalkTexture.userData.key=key;chalkTexture.needsUpdate=true
+ }
+ if(counterDisplay&&counterDisplay.userData.dish!==s.menu[0]){
+  for(const child of [...counterDisplay.children])release(child);
+  const plate=group(counterDisplay);
+  food(plate,0,0,0,s.menu[0],1.38);bake(plate,false);
+  counterDisplay.userData.dish=s.menu[0]
+ }
+ dirtyFrame=true
 }
 function chalk(p,x){
  const g=group(p,x,1.514,.075);
  box(g,0,0,0,1.34,.815,.119,oak,.026);
  box(g,0,0,.065,1.24,.72,.03,'#233f36');
- decal(g,0,0,.09,1.22,.694,texture(512,288,(a,w,h)=>{
+ chalkTexture=texture(512,288,()=>{});
+ decal(g,0,0,.09,1.22,.694,chalkTexture)
+}
+function paintMenu(a,w,h){
+  a.clearRect(0,0,w,h);
   a.textAlign='center';a.fillStyle='#ffe09d';a.font='bold 59px Georgia';a.fillText('МЕНЮ',w/2,68);
   a.fillRect(71,86,370,2);a.font='600 32px Rubik';a.fillStyle='#fff6d4';
   for(let i=0;i<3;i++){
@@ -368,7 +391,6 @@ function chalk(p,x){
    if(!r||!s.menu.includes(r.id)||i>=s.menu.length)continue;
    a.textAlign='left';a.fillText(r.name,49,143+i*53,313);a.textAlign='right';a.fillText(s.prices[r.id],458,143+i*53)
   }
- }))
 }
 function wall3(root,len,windows){
  const [_,green,dark,light,accent]=themes[s.theme];

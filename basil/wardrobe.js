@@ -68,9 +68,22 @@ function setupOutfit(){
    save()
   }
  }
- showOutfit()
+ const img=$('portrait');
+ const avatar=fitting===-1?s.avatar:null;
+ const key=JSON.stringify([fitting,s.staff[fitting]?.role,outfitOf(fitting),avatar?.style,avatar?.hair,avatar?.skin,avatar?.apron]);
+ if(portraits.has(key)){img.src=portraits.get(key);return}
+ // Спочатку показуємо керування, а після швидких перемикань малюємо тільки останній образ.
+ function preview(){
+  if(!panel.open||$('portrait')!==img)return;
+  if(!frameReady())return requestAnimationFrame(preview);
+  img.src=showOutfit();
+  if(portraits.size>=8)portraits.delete(portraits.keys().next().value);
+  portraits.set(key,img.src)
+ }
+ requestAnimationFrame(()=>setTimeout(preview,0))
 }
 
+const portraits=new Map();
 function showOutfit(){
  const pic=new T.Scene(),camera=new T.OrthographicCamera(-.57,.57,1.35,-.056,.1,20);
  const role=fitting===-1?'owner':s.staff[fitting].role;
@@ -80,13 +93,13 @@ function showOutfit(){
  camera.position.set(0,.36,4);camera.rotation.x=-.08;
  const lamp=new T.DirectionalLight('#fff4dc',2.16);lamp.position.set(-3,6,4);pic.add(lamp,new T.HemisphereLight('#fff','#ffe1c0',1.98));
  pic.background=new T.Color('#efe7cc');
- const w=320,h=400,target=new T.WebGLRenderTarget(w,h,{samples:2});target.texture.colorSpace=T.SRGBColorSpace;
+ const w=256,h=320,target=new T.WebGLRenderTarget(w,h,{samples:2});target.texture.colorSpace=T.SRGBColorSpace;
  try{
   renderer.setRenderTarget(target);renderer.render(pic,camera);
   const buffer=new Uint8Array(w*h*4);renderer.readRenderTargetPixels(target,0,0,w,h,buffer);
   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
   const ctx=canvas.getContext('2d'),out=ctx.createImageData(w,h);
   for(let j=0;j<h;j++)out.data.set(buffer.subarray((h-j-1)*4*w,(h-j)*4*w),j*4*w);
-  ctx.putImageData(out,0,0);$('portrait').src=canvas.toDataURL()
+  ctx.putImageData(out,0,0);return canvas.toDataURL()
  }finally{renderer.setRenderTarget(null);target.dispose();release(pic);dirtyFrame=true}
 }

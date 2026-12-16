@@ -19,11 +19,12 @@ try{
  assert.ok(await p.evaluate(()=>bistroName.value&&bistroName.value===$('shopSign').textContent));
  await p.fill('#bistroName','  Сіль і сонце  ');
  await p.keyboard.press('Enter');
- await p.waitForFunction(()=>lastRender>0);
+ await p.waitForSelector('#ownerName');
  assert.deepEqual(await p.evaluate(()=>[s.name,s.pieces.length,seats(),s.gear,s.staff,s.menu,s.cash,s.run,width(),depth(),placement(s.pieces[0])]),
   ['Сіль і сонце',1,2,[],[],[25],10,null,6,5,'']);
  await p.fill('#ownerName','Максим');
  await act('avatar:style:2');
+ await p.waitForFunction(()=>$('portrait').naturalWidth>0);
  await p.tap('.uniformEnd [data-act=close]');
  await p.reload();
  await p.waitForFunction(()=>lastRender>0);
@@ -65,6 +66,7 @@ try{
  }),[2,[],2,true,false,false]);
  await act('visit:tables');
  assert.equal(await p.evaluate(()=>section),'tables');
+ await p.waitForFunction(()=>document.querySelector('[data-act="choose:t2"] img')?.naturalWidth>0);
  await act('choose:t2');
  await p.evaluate(()=>put({x:1,y:2}));
  await act('done');

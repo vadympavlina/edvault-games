@@ -81,7 +81,9 @@ em i{display:block;height:100%;background:#89bb49;border-radius:7px}
 .btn .ic{width:15px;height:15px}
 dialog{margin:auto;width:min(585px,96vw);background:var(--paper);color:var(--ink);border-radius:26px;max-height:88dvh;border:2px solid #fff7dd;box-shadow:0 25px 70px #23211142,0 5px #b89564;overflow:hidden}
 dialog[open]{display:flex;flex-direction:column;animation:appear .18s ease-out}
-dialog::backdrop{background:#1c2e25a1;backdrop-filter:blur(4px)}
+#panel[open]{animation:none;box-shadow:0 14px 25px #23211133,0 5px #b89564}
+#panel[open] .body{will-change:transform}
+dialog::backdrop{background:#182d24b5}
 .panelhead{gap:15px;padding:17px 21px 15px;border-bottom:1px solid var(--edge)}
 .panelhead>.price{margin-left:auto;font-size:17px}
 .panelhead>button{flex:none;width:39px;height:39px}
@@ -393,7 +395,7 @@ input{flex:1;padding:11px 14px;border:1px solid #ddd2b7;border-radius:13px;backg
 .library button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;background:#f6edda;border:2px solid transparent;padding:4px 4px 8px;border-radius:14px;overflow:hidden;font-size:12px;font-weight:550;line-height:1.2}
 .library button:hover{border-color:#acbb8b}
 .library [aria-pressed=true]{border-color:#267558;background:#e1f0d5;color:#184533}
-.library button img{width:100%;border-radius:10px}
+.library button img{aspect-ratio:1;width:100%;border-radius:10px}
 .library button strong{font-size:12px;font-weight:550}
 .library button .price{font-size:12px;margin-top:auto}
 .samples i,.presets i{width:100%;height:50px;display:block;background-size:cover!important;border-radius:9px;overflow:hidden;position:relative}
@@ -485,6 +487,7 @@ input{flex:1;padding:11px 14px;border:1px solid #ddd2b7;border-radius:13px;backg
 #panel:is([data-page=menu],[data-page=stock]){width:min(760px,96vw)}
 .cookbook,.pantry,.calendar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .cookbook article,.pantry article,.calendar article{border:1px solid #e7d9bd;background:#fffef7;border-radius:19px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.cookbook article{content-visibility:auto;contain-intrinsic-block-size:auto 217px}
 .cookbook article.featured,.calendar article:first-child{border-color:#b2c687;background:#f3f6df}
 .cookbook small,.pantry small,.calendar small{display:block;font-size:12px;color:#746959}
 .dishTitle,.dishCost,.dishActions,.needs,.pantry article>div,.special,.dressLink,.uniformEnd,.planner{display:flex;align-items:center;gap:9px}
@@ -514,7 +517,7 @@ input{flex:1;padding:11px 14px;border:1px solid #ddd2b7;border-radius:13px;backg
 .dressLink .btn{margin-left:auto}
 .fitting{display:grid;grid-template-columns:42% 1fr;gap:18px;margin-block:16px}
 .mirror{background:#efe7cc;text-align:center;overflow:hidden;border-radius:20px;display:grid;align-content:center;padding-bottom:14px}
-.mirror img{display:block;width:100%;pointer-events:none}
+.mirror img{display:block;aspect-ratio:4/5;width:100%;pointer-events:none}
 .fitting h4{margin:9px 0;font-size:14px}
 .fitting .filters{padding:0}
 .textiles{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
@@ -719,7 +722,7 @@ input{flex:1;padding:11px 14px;border:1px solid #ddd2b7;border-radius:13px;backg
 }
 
 /* Вітрина нового бістро. Вивіска масштабується разом із фасадом. */
-#welcome::backdrop{
+#welcome::backdrop, #panel[data-page=outfit]::backdrop{
  background-color:#e7edd1;
  background-image:linear-gradient(90deg,#87a65c12 50%,transparent 50%),linear-gradient(#87a65c12 50%,transparent 50%);
  background-size:54px 54px

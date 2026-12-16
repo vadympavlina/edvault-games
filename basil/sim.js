@@ -480,5 +480,5 @@ function finishDay(){
  s.cash+=aid-d.wages;
  s.last={rank,earnedRank:rankAt(s.xp),awards,reviews:d.reviews||[],goal:d.goal,campaign:d.campaign,extra:d.extra||0,takeaway:d.offer?.earned||0,day:s.day,net,aid,market:s.expenses,served:d.served,miss:d.miss,sales:d.sales,tips:d.tips,supply:d.supply,wages:d.wages,xp:d.xp,reasons:d.reasons,orders:d.orders};
  s.history.unshift(s.last);s.history.length=Math.min(7,s.history.length);
- s.campaign=null;s.opening=false;s.day++;s.special=null;s.expenses=0;s.run=null;save();drawWorld();tone(level()>rank?'level':'coin');openPanel('report');
+ s.campaign=null;s.opening=false;s.day++;s.special=null;s.expenses=0;s.run=null;save();tone(level()>rank?'level':'coin');openPanel('report');drawWorld();
 }

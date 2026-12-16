@@ -57,8 +57,8 @@ $('createBistro').onsubmit=e=>{
  const name=bistroName.value.trim();
  if(!name)return;
  s={...fresh(name),other:s.other};fitting=-1;menuFilter='all';collection=0;inspected=null;
- welcome.close();fitCam(true);drawWorld();notifyScene();save();tone('open');
- openPanel('outfit')
+ welcome.close();fitCam(true);save();tone('open');
+ openPanel('outfit');worldPending=true
 };
 let activePanel='',toastTimer,context;
 function toast(t){
@@ -78,18 +78,30 @@ function tone(k='tap'){
  o.connect(v);v.connect(context.destination);o.start(t);o.stop(t+.25)
  })}catch{}
 }
-const write=(id,content)=>{if($(id).dataset.mark!==content){$(id).dataset.mark=content;$(id).innerHTML=content}};
+// Не записуємо великі SVG вдруге в data-атрибути під час кожного оновлення.
+const displayed=new WeakMap();
+function write(id,content){
+ const node=$(id);
+ if(displayed.get(node)===content)return;
+ displayed.set(node,content);node.innerHTML=content
+}
 function notifyScene(){
+ if(panel.open)return;
  document.body.classList.toggle('opening',!!s.opening);
- $('day').dataset.panel=$('daily').dataset.panel=s.opening?'event':'calendar';
+ const page=s.opening?'event':'calendar';
+ if($('day').dataset.panel!==page)$('day').dataset.panel=$('daily').dataset.panel=page;
  const d=s.run,clock=d?Math.min(1260,600+Math.floor(d.t*10)):600;
- $('title').textContent=s.name;const xp=progress();
- $('lvl').textContent='Рівень '+level()+' · '+xp.label;
+ if($('title').textContent!==s.name)$('title').textContent=s.name;
+ const xp=progress(),label='Рівень '+level()+' · '+xp.label;
+ if($('lvl').textContent!==label)$('lvl').textContent=label;
  $('xp').style.width=xp.pct+'%';
- for(const b of $('tools').children)b.hidden=!toolOpen(b.dataset.panel);
+ for(const b of $('tools').children){
+  const locked=!toolOpen(b.dataset.panel);
+  if(b.hidden!==locked)b.hidden=locked
+ }
  write('cash',money(s.cash));write('stars','<svg class="star" viewBox="0 0 24 24"><path d="M12 1 15 8 23 9 17 15 19 23 12 19 5 23 7 15 1 9 9 8Z"/></svg>'+s.rating.toFixed(1));
  $('daily').hidden=!!d||building;
- write('daily',recipes[specialId()].icon+'<div><small>'+occasions[eventId()][0]+' · '+weather()+'</small><strong>'+recipes[specialId()].name+'</strong><span>Страва дня · +'+tipBonus(recipes[specialId()])+' мон.</span></div>'+icon('more'));
+ if(!d&&!building)write('daily',recipes[specialId()].icon+'<div><small>'+occasions[eventId()][0]+' · '+weather()+'</small><strong>'+recipes[specialId()].name+'</strong><span>Страва дня · +'+tipBonus(recipes[specialId()])+' мон.</span></div>'+icon('more'));
  write('day',s.opening?'<span>'+glyph('sun')+'</span><div>День 1<small>Відкриття</small></div>':'<span>'+occasions[eventId()][2]+'</span><div>День '+s.day+'<small>'+Math.floor(clock/60)+':'+String(clock%60).padStart(2,'0')+'</small></div>');
 
  write('start',!d?icon('play')+'Відкрити бістро':icon('chart')+'За зміну '+money(d.sales+d.tips));
@@ -201,11 +213,24 @@ function openPanel(k){
  if(k==='outfit'&&activePanel==='settings')fitting=-1;
  if(k==='build'){closePanel();enterBuild();return}
  $('bubble').hidden=true;
- const old=k===activePanel?panel.querySelector('.body')?.scrollTop:0;activePanel=k;
- panel.dataset.page=k;const pages={calendar:calendarPage,outfit:outfitPage,offer:offerPage,menu:menuPage,stock:market,staff:staffPage,report:reportPage,goals:goalsPage,grow:routePage,equipment:equipmentPage,guests:guestBook,promo:promoPage,branch:branchPage,settings:optionsPage,event:eventPage,new:()=>intro('Почати заново?','Поточне бістро й усі його досягнення заміняться, коли ти введеш назву та натиснеш «Створити бістро».')+btn('Лишити ресторан','close',false,'soft')+' '+btn('Почати заново','confirm')};
- panel.innerHTML='<div class="panelhead"><h2 id="heading">'+(k==='outfit'&&s.opening?'Твій персонаж':titles[k])+'</h2>'+money(s.cash)+tiny('close','close','Закрити')+'</div><div class="body">'+pages[k]()+'</div><div id="msg" role="status"></div>';
- if(!panel.open)panel.showModal();
- panel.querySelector('.body').scrollTop=old||0;
+ const same=panel.open&&activePanel===k;
+ const old=same?panel.querySelector('.body').scrollTop:0;
+ activePanel=k;
+ panel.dataset.page=k;const pages={calendar:calendarPage,outfit:outfitPage,offer:offerPage,stock:market,staff:staffPage,report:reportPage,goals:goalsPage,grow:routePage,equipment:equipmentPage,guests:guestBook,promo:promoPage,branch:branchPage,settings:optionsPage,event:eventPage,new:()=>intro('Почати заново?','Поточне бістро й усі його досягнення заміняться, коли ти введеш назву та натиснеш «Створити бістро».')+btn('Лишити ресторан','close',false,'soft')+' '+btn('Почати заново','confirm')};
+ if(!panel.firstElementChild)panel.innerHTML='<div class="panelhead"><h2 id="heading"></h2>'+money(s.cash)+tiny('close','close','Закрити')+'</div><div class="body"></div><div id="msg" role="status"></div>';
+ $('heading').textContent=k==='outfit'&&s.opening?'Твій персонаж':titles[k];
+ $('msg').classList.remove('on');
+ let body=panel.querySelector('.body');
+ if(k==='menu')body=showMenu(body);
+ else{
+  if(body===menuBody){
+   body=document.createElement('div');body.className='body';menuBody.replaceWith(body)
+  }
+  body.innerHTML=pages[k]()
+ }
+ syncCash();lastPanelState=panelState();
+ if(!panel.open){clearControl();panel.showModal()}
+ body.scrollTop=old;
  if(k==='grow'&&!old&&level()>3)panel.querySelector('.pathList').scrollTop=panel.querySelector('.present').offsetTop-68;
  if(k==='branch'&&$('branchForm'))$('branchForm').onsubmit=createBranch;
  if(k==='outfit')setupOutfit();
@@ -215,7 +240,11 @@ function openPanel(k){
  }
 }
 function closePanel(){if(panel.open)panel.close();activePanel=''}
-panel.addEventListener('close',()=>{if(!panel.open)activePanel=''});
+panel.addEventListener('close',()=>{
+ if(panel.open)return;
+ activePanel='';dirtyFrame=true;resumeRendering=true;
+ if(!welcome.open)notifyScene()
+});
 panel.addEventListener('click',e=>{if(e.target===panel){const b=panel.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closePanel()}});
 function pay(amount){
  if(s.cash<amount){toast('Бракує '+(amount-s.cash)+' монет');return false}
@@ -228,7 +257,7 @@ function transact(k,v,m){
  if(k==='skip'&&s.run?.offer?.state==='open'){s.run.offer.state='closed';closePanel();save();return notifyScene()}
  if(k==='promo'){
   if(level()<17||s.run||s.campaign||!campaigns[v]||!pay(campaigns[v][1]))return;
-  s.campaign=v
+  s.campaign=v;drawWorld()
  }else if(k==='relief'&&needsHelp()){
   s.relief=s.day;s.stock.tomato+=8;s.stock.leaf+=8;
   if(!s.learned.includes(starterDish.id))s.learned.push(starterDish.id);
@@ -288,8 +317,17 @@ function transact(k,v,m){
  else if(k==='confirm'){
   closePanel();showWelcome();return
  }else return;
- if(['price','toggle','learn','relief'].includes(k))drawWorld();
- save();notifyScene();
+ save();
+ if(activePanel==='menu'&&['price','toggle','learn'].includes(k)){
+  syncCash();updateDish(k,i);menuDisplayDirty=true;return
+ }
+ if(activePanel==='stock'&&k==='buy'){
+  syncCash();syncIngredients();
+  if(!!panel.querySelector('[data-act=relief]')!==needsHelp())openPanel('stock');
+  return
+ }
+ if(k==='relief')menuDisplayDirty=true;
+ notifyScene();
  if(activePanel)openPanel(activePanel);
  if(k==='equip'&&v==='stove')toast('У меню тепер є брускета й паста!')
 }
@@ -328,9 +366,13 @@ document.addEventListener('click',e=>{
  }
  if(k==='special'){
   if(!s.menu.includes(+v))return;
-  s.special=+v;save();notifyScene();return openPanel('menu')
+  s.special=+v;save();return updateDish('special',+v)
  }
- if(k==='filter'){menuFilter=v;openPanel('menu');panel.querySelector('.body').scrollTop=0;return}
+ if(k==='filter'){
+  menuFilter=v;
+  if(activePanel!=='menu')return openPanel('menu');
+  filterDishes();panel.querySelector('.body').scrollTop=0;return
+ }
  if(k==='help'){
   $('bubble').hidden=true;orderOwner(+v);return
  }
@@ -361,34 +403,61 @@ document.addEventListener('keydown',e=>{
 
 });
 window.addEventListener('pagehide',save);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else previous=performance.now()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else{previous=performance.now();resumeRendering=true}});
 let lastPanelState='',previous=performance.now(),lastSave=0,lastFrame=0;
+function syncCash(){
+ const node=panel.querySelector('.panelhead .price').lastChild;
+ if(node.nodeValue!==String(s.cash))node.nodeValue=s.cash;
+ write('cash',money(s.cash))
+}
+function panelState(){
+ const d=s.run;
+ if(!d)return '';
+ switch(activePanel){
+  case 'stock':case 'menu':return Object.values(s.stock).join();
+  case 'goals':return [s.life.served,s.life.tips].join();
+  case 'report':return [d.sales,d.tips,d.served,d.xp,d.miss,d.supply,s.expenses].join();
+  case 'offer':return [d.offer?.state,s.cash,...Object.values(s.stock)].join();
+  default:return ''
+ }
+}
+function syncPanel(){
+ syncCash();
+ if(activePanel==='offer'&&['done','closed'].includes(s.run.offer?.state)){
+  closePanel();toast(s.run.offer.state==='done'?'Замовлення готове':'Час на прийняття замовлення минув');return
+ }
+ const state=panelState();
+ if(state===lastPanelState)return;
+ lastPanelState=state;
+ if(activePanel==='stock'||activePanel==='menu')syncIngredients();
+ else if(state)openPanel(activePanel)
+}
 function loop(now){
  const dt=Math.max(0,Math.min(2,(now-previous)/1000));previous=now;
- if(welcome.open){requestAnimationFrame(loop);return}
- if(s.run&&!document.hidden){
-  readDrive();const total=dt;
-  for(let t=0;t<total&&s.run;t+=.05)tick(Math.min(.05,total-t));
-  if(now-lastFrame>130||!s.run){
-   notifyScene();lastFrame=now;
-   if(panel.open&&s.run){
-    const cash=panel.querySelector('.panelhead .price');
-    if(cash&&cash.textContent!==String(s.cash))cash.outerHTML=money(s.cash);
-    if(activePanel==='offer'&&['done','closed'].includes(s.run.offer?.state)){closePanel();toast(s.run.offer.state==='done'?'Замовлення готове':'Час на прийняття замовлення минув')}
-    const state=JSON.stringify([activePanel,s.run.sales,s.run.tips,s.run.miss,s.stock,s.run.offer?.state,s.goals,s.xp]);
-    if(state!==lastPanelState&&['report','stock','menu','goals','offer'].includes(activePanel)){
-     lastPanelState=state;openPanel(activePanel)
-    }
+ if(!welcome.open&&!document.hidden){
+  // Гості й команда продовжують працювати, але за діалогом зберігаємо останній кадр.
+  if(s.run){
+   if(!panel.open)readDrive();
+   for(let t=0;t<dt&&s.run;t+=.05)tick(Math.min(.05,dt-t));
+   if(now-lastFrame>130||!s.run){
+    lastFrame=now;
+    if(!panel.open)notifyScene();
+    else if(s.run)syncPanel()
    }
+   if(now-lastSave>1300){save();lastSave=now}
   }
-  if(now-lastSave>1300){save();lastSave=now}
+  if(!panel.open){
+   if(worldPending)drawWorld();
+   else if(menuDisplayDirty)refreshMenuDisplay();
+   animateWorld(now)
+  }
  }
- animateWorld(now);
  requestAnimationFrame(loop)
 }
-if(s.name){drawWorld();notifyScene()}else showWelcome();
+
+if(s.name){worldPending=true;notifyScene()}else showWelcome();
 requestAnimationFrame(loop);
 document.fonts.ready.then(()=>{
  if(welcome.open)previewName();
- if(s.name){baseKey=null;drawWorld()}
+ if(s.name&&hall&&!worldPending){baseKey=null;worldPending=true}
 });

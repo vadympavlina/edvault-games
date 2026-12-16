@@ -20,13 +20,29 @@ function swatch(name,i){
 }
 // Малюємо лише відсутні мініатюри. Різні стилі одного предмета мають окремі картки.
 const thumbId=p=>[p.type,p.style||0,p.r||0].join(':');
+let thumbRequest=0;
+function thumbImage(p){
+ const key=thumbId(p),url=thumbs[key];
+ return '<img alt="" draggable="false" '+(url?'src="'+url+'"':'data-thumb="'+key+'"')+'>'
+}
 function thumbnails(items){
  const stamp=JSON.stringify([s.theme,s.design.fabric,s.design.cabinets]);
  if(stamp!==thumbKey){thumbs={};thumbKey=stamp}
  const pending=new Map();
  for(const item of items)if(!thumbs[thumbId(item)])pending.set(thumbId(item),item);
- const keys=[...pending.keys()];
- for(let i=0;i<keys.length;i+=36)drawThumbnails(keys.slice(i,i+36),pending)
+ if(!pending.size)return;
+ const request=thumbRequest,keys=[...pending.keys()];
+ // Даємо браузеру показати кнопки до читання пікселів із відеокарти.
+ function batch(){
+  if(!building||request!==thumbRequest)return;
+  drawThumbnails(keys.splice(0,9),pending);
+  for(const img of $('builder').querySelectorAll('[data-thumb]')){
+   const url=thumbs[img.dataset.thumb];
+   if(url){img.src=url;delete img.dataset.thumb}
+  }
+  if(keys.length)requestAnimationFrame(()=>setTimeout(batch,0))
+ }
+ requestAnimationFrame(()=>setTimeout(batch,0))
 }
 function drawThumbnails(keys,pending){
  const plate=new T.Scene(),stride=Math.ceil(Math.sqrt(keys.length)),N=128,L=N*stride,step=2;
@@ -96,14 +112,14 @@ function library(){
  const header=section==='lamps'?samples('pendants')+samples('trim'):'';
  return header+'<h4>'+categories[section]+'</h4><div class="objects">'+catalog.map(item=>{
   const k=item.type,[title,price]=pieces[k];
-  return '<button class="goodsItem" data-act="choose:'+k+'" aria-pressed="'+(choice?.type===k&&!choice?.id)+'"><img alt="" draggable="false" src="'+thumbs[thumbId(item)]+'"><strong>'+title+'</strong>'+money(price)+'</button>'
+  return '<button class="goodsItem" data-act="choose:'+k+'" aria-pressed="'+(choice?.type===k&&!choice?.id)+'">'+thumbImage(item)+'<strong>'+title+'</strong>'+money(price)+'</button>'
  }).join('')+'</div>'
 }
 function placedList(){
  thumbnails(s.pieces);
  return '<h4>У залі · '+s.pieces.length+'</h4><div class="objects">'+s.pieces.slice().reverse().map(p=>{
   const name=pieces[p.type][0],number=capacity(p)?' №'+tableNumber(p.id):'';
-  return '<button class="goodsItem installed" data-act="locate:'+p.id+'" title="'+name+number+' · '+collections[p.style||0][0]+'"><img alt="" draggable="false" src="'+thumbs[thumbId(p)]+'"><strong>'+name+number+'</strong><small>'+collections[p.style||0][0]+' · '+(p.x+1)+', '+(p.y+1)+'</small></button>'
+  return '<button class="goodsItem installed" data-act="locate:'+p.id+'" title="'+name+number+' · '+collections[p.style||0][0]+'">'+thumbImage(p)+'<strong>'+name+number+'</strong><small>'+collections[p.style||0][0]+' · '+(p.x+1)+', '+(p.y+1)+'</small></button>'
  }).join('')+'</div>'
 }
 function choiceBar(){
@@ -122,6 +138,7 @@ function choiceBar(){
   (existing?tiny('copy','copy','Зробити копію за '+price+' мон.')+sale:'')+tiny('cancel','close','Скасувати вибір (Esc)')+'</div>'
 }
 function buildTools(reset=false){
+ thumbRequest++;
  const b=$('builder'),pos=reset?0:b.querySelector('.library')?.scrollTop||0,scroll=reset?0:b.querySelector('.library')?.scrollLeft||0;
  lastScroll=b.querySelector('.categories')?.scrollLeft??lastScroll;
  $('pieceCount').textContent=s.pieces.length;

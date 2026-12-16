@@ -17,30 +17,120 @@ function market(){
  return relief+row(glyph('wait'),'Автодокупівля','Якщо продуктів бракує, доставка коштує ще 1 монету за одиницю.',btn(s.auto?'Увімкнено':'Вимкнено','auto',false,s.auto?'':'soft'))+
  '<div class="pantry">'+Object.entries(ingredients).filter(([k])=>recipes.some(r=>r.level<=level()&&r.needs.includes(k))).map(([k,[title,art]])=>{
   const stock=s.stock[k],needed=s.menu.some(i=>recipes[i].needs.includes(k));
-  return '<article><div>'+art+'<div><b>'+title+'</b><small class="'+(stock<4&&needed?'low':'')+'">'+stock+' шт. · '+money(unit(k))+' за шт.</small></div></div><em><i style="width:'+Math.min(100,stock*4)+'%"></i></em><div>'+[5,20].map(n=>btn('+'+n+' '+money(unit(k)*n),'buy:'+k+':'+n,false,n===5?'soft':'')).join('')+'</div></article>'
+  return '<article data-stock="'+k+'"><div>'+art+'<div><b>'+title+'</b><small class="'+(stock<4&&needed?'low':'')+'">'+stock+' шт. · '+money(unit(k))+' за шт.</small></div></div><em><i style="width:'+Math.min(100,stock*4)+'%"></i></em><div>'+[5,20].map(n=>btn('+'+n+' '+money(unit(k)*n),'buy:'+k+':'+n,false,n===5?'soft':'')).join('')+'</div></article>'
  }).join('')+'</div>'
 }
-let menuFilter='all';
+let menuFilter='all',menuKey='',menuBody;
+// Тримаємо один каталог. Кількість продуктів синхронізуємо окремо, навіть під час зміни.
+const menuStamp=()=>JSON.stringify([level(),s.day,eventId(),s.learned,s.gear,s.upgrades,s.prices,s.menu,s.special]);
+function showMenu(body){
+ if(!menuBody){
+  menuBody=document.createElement('div');menuBody.className='body'
+ }
+ if(body!==menuBody)body.replaceWith(menuBody);
+ const stamp=menuStamp();
+ if(stamp!==menuKey){
+  menuBody.innerHTML=menuPage();menuKey=stamp
+ }else syncIngredients();
+ filterDishes();
+ return menuBody
+}
 function featureDish(){
  const r=recipes[specialId()],event=occasions[eventId()];
  return '<div class="special">'+r.icon+'<div><small>Страва дня · '+event[0]+'</small><h3>'+r.name+'</h3><p>Вищий попит і +'+tipBonus(r)+' мон. за порцію з урахуванням події.</p></div></div>'
 }
+function dishMargin(r){
+ return s.prices[r.id]+tipBonus(r)-r.needs.reduce((sum,k)=>sum+unit(k),0)
+}
+function dishControls(r,featured){
+ const have=s.learned.includes(r.id),on=s.menu.includes(r.id);
+ const action=have?btn(on?'Зняти з меню':'Додати в меню','toggle:'+r.id,false,on?'soft':''):
+  !equipped(r.gear)?link(gear[r.gear][0],'grow'):btn('Вивчити '+money(r.fee),'learn:'+r.id);
+ return action+(on?btn(featured?'Страва дня':'На сьогодні','special:'+r.id,featured,featured?'':'soft'):'')
+}
+function dishCard(r){
+ const have=s.learned.includes(r.id),featured=r.id===specialId();
+ const needs=r.needs.map(k=>`<span title="${ingredients[k][0]}" class="${s.stock[k]?'':'low'}">${ingredients[k][1]}${s.stock[k]}</span>`).join('');
+ const price=have?'<div class="row step">'+tiny('price:'+r.id+':-1','minus','Знизити ціну')+money(s.prices[r.id])+tiny('price:'+r.id+':1','plus','Підняти ціну')+'</div>':money(s.prices[r.id]);
+ return `<article data-dish="${r.id}" class="${featured?'featured':''}">
+  <div class="dishTitle">${r.icon}<div><b>${r.name}</b><small>${gear[r.gear][0]} · ${Number(cookTime(r).toFixed(1))} с</small></div></div>
+  <div class="needs">${needs}<small>${plates(r)} порц.</small></div>
+  <div class="dishCost">${price}<small title="Ціна з бонусами за мінусом вартості продуктів">Маржа +${dishMargin(r)}</small></div>
+  <div class="dishActions">${dishControls(r,featured)}</div></article>`
+}
 function menuPage(){
  const filters={all:'Усі',active:'У меню',available:'Вивчити',board:'Без техніки',stove:'Плита',coffee:'Напої',oven:'Випічка',cold:'Десерти',grill:'Гриль'};
- const valid=r=>menuFilter==='all'||r.gear===menuFilter||menuFilter==='active'&&s.menu.includes(r.id)||menuFilter==='available'&&!s.learned.includes(r.id)&&level()>=r.level&&equipped(r.gear);
- const list=recipes.filter(r=>(r.level<=level()||s.learned.includes(r.id))&&valid(r));
- return featureDish()+'<div class="filters dishFilters">'+Object.entries(filters).filter(([k])=>!gear[k]||gear[k][3]<=level()).map(([k,v])=>'<button data-act="filter:'+k+'" aria-pressed="'+(k===menuFilter)+'">'+v+'</button>').join('')+'</div>'+
- (!list.length?intro('Немає доступних рецептів','Відкрий нову техніку або перейди на наступний рівень.')+link('Розвиток','grow'):'')+
- '<div class="cookbook">'+list.sort((a,b)=>Number(s.learned.includes(b.id))-Number(s.learned.includes(a.id))).map(r=>{
-  const have=s.learned.includes(r.id),on=s.menu.includes(r.id),equip=equipped(r.gear),ready=level()>=r.level,featured=r.id===specialId();
-  const needs=r.needs.map(k=>'<span title="'+ingredients[k][0]+'" class="'+(!s.stock[k]?'low':'')+'">'+ingredients[k][1]+s.stock[k]+'</span>').join('');
-  const action=have?btn(on?'Зняти з меню':'Додати в меню','toggle:'+r.id,false,on?'soft':''):!ready?btn('Рівень '+r.level,'',true):!equip?link(gear[r.gear][0],'grow'):btn('Вивчити '+money(r.fee),'learn:'+r.id);
-  const stats=gear[r.gear][0]+' · '+Number(cookTime(r).toFixed(1))+' с';
-  const income=s.prices[r.id]+tipBonus(r)-r.needs.reduce((sum,k)=>sum+unit(k),0);
-  return '<article class="'+(featured?'featured':'')+'"><div class="dishTitle">'+r.icon+'<div><b>'+r.name+'</b><small>'+stats+'</small></div></div><div class="needs">'+needs+'<small>'+plates(r)+' порц.</small></div>'+
-   '<div class="dishCost">'+(have?'<div class="row step">'+tiny('price:'+r.id+':-1','minus','Знизити ціну')+money(s.prices[r.id])+tiny('price:'+r.id+':1','plus','Підняти ціну')+'</div>':money(s.prices[r.id]))+'<small title="Ціна з бонусами за мінусом вартості продуктів">Маржа +'+income+'</small></div><div class="dishActions">'+action+(on?btn(featured?'Страва дня':'На сьогодні','special:'+r.id,featured,featured?'':'soft'):'')+'</div></article>'
- }).join('')+'</div><p class="note">«На сьогодні» робить страву популярнішою до кінця зміни. Маржа враховує ринкову вартість продуктів. Доставка та зарплати оплачуються окремо.</p>'+link('Запаси','stock')
+ const rank=level();
+ const list=recipes.filter(r=>r.level<=rank||s.learned.includes(r.id));
+ list.sort((a,b)=>Number(s.learned.includes(b.id))-Number(s.learned.includes(a.id)));
+ return featureDish()+'<div class="filters dishFilters">'+Object.entries(filters).filter(([k])=>!gear[k]||gear[k][3]<=rank).map(([k,v])=>'<button data-act="filter:'+k+'" aria-pressed="'+(k===menuFilter)+'">'+v+'</button>').join('')+'</div>'+
+ '<div id="noRecipes" hidden>'+intro('Немає доступних рецептів','Відкрий нову техніку або перейди на наступний рівень.')+link('Розвиток','grow')+'</div>'+
+ '<div class="cookbook">'+list.map(dishCard).join('')+'</div><p class="note">«На сьогодні» робить страву популярнішою до кінця зміни. Маржа враховує ринкову вартість продуктів. Доставка та зарплати оплачуються окремо.</p>'+link('Запаси','stock')
 }
+function filterDishes(){
+ let count=0;
+ for(const b of panel.querySelectorAll('.dishFilters button')){
+  const on=String(b.dataset.act==='filter:'+menuFilter);
+  if(b.getAttribute('aria-pressed')!==on)b.setAttribute('aria-pressed',on)
+ }
+ for(const card of panel.querySelectorAll('[data-dish]')){
+  const r=recipes[card.dataset.dish];
+  const show=menuFilter==='all'||r.gear===menuFilter||menuFilter==='active'&&s.menu.includes(r.id)||
+   menuFilter==='available'&&!s.learned.includes(r.id)&&level()>=r.level&&equipped(r.gear);
+  if(card.hidden===show)card.hidden=!show;
+  if(show)count++
+ }
+ $('noRecipes').hidden=count>0
+}
+// Оновлюємо лише змінену страву й попередню/нову страву дня. Зберігаємо фокус кнопки ціни.
+function updateDish(action,id){
+ const special=specialId(),old=Number(panel.querySelector('.featured')?.dataset.dish);
+ if(special!==old)panel.querySelector('.special').outerHTML=featureDish();
+ for(const i of new Set(special===old?[id]:[id,old,special])){
+  const card=panel.querySelector('[data-dish="'+i+'"]'),r=recipes[i];
+  if(!card)continue;
+  if(action==='learn'&&i===id){
+   card.outerHTML=dishCard(r);
+   // Вивчені рецепти йдуть першими, зі збереженням порядку в довіднику.
+   const next=panel.querySelector('[data-dish="'+id+'"]');
+   const before=[...next.parentNode.children].find(el=>{
+    const key=+el.dataset.dish;
+    return !s.learned.includes(key)||key>id
+   });
+   if(before)before.before(next);
+   continue
+  }
+  if(action==='price')card.querySelector('.price').lastChild.nodeValue=s.prices[i];
+  else{
+   card.classList.toggle('featured',i===special);
+   card.querySelector('.dishActions').innerHTML=dishControls(r,i===special)
+  }
+  card.querySelector('.dishCost small').textContent='Маржа +'+dishMargin(r)
+ }
+ if(action==='learn'||action==='toggle')filterDishes();
+ menuKey=menuStamp()
+}
+// Одна зміна запасу може вплинути на кілька страв, але не на решту каталогу.
+function syncIngredients(){
+ for(const card of panel.querySelectorAll('[data-dish]')){
+  const r=recipes[card.dataset.dish],needs=card.querySelector('.needs');
+  let changed=false;
+  for(let i=0;i<r.needs.length;i++){
+   const n=s.stock[r.needs[i]],item=needs.children[i];
+   if(item.lastChild.nodeValue===String(n))continue;
+   changed=true;item.lastChild.nodeValue=n;item.classList.toggle('low',!n)
+  }
+  if(changed)needs.lastElementChild.textContent=plates(r)+' порц.'
+ }
+ for(const card of panel.querySelectorAll('[data-stock]')){
+  const k=card.dataset.stock,n=s.stock[k],label=card.querySelector('small');
+  if(label.firstChild.nodeValue===n+' шт. · ')continue;
+  label.firstChild.nodeValue=n+' шт. · ';
+  label.classList.toggle('low',n<4&&s.menu.some(i=>recipes[i].needs.includes(k)));
+  card.querySelector('em i').style.width=Math.min(100,n*4)+'%'
+ }
+}
+
 function calendarPage(){
  const cards=Array.from({length:6},(_,i)=>{
   const [title,copy,art]=occasions[eventId(s.day+i)];
