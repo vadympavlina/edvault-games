@@ -1,6 +1,8 @@
 'use strict';
 const G=BlockGame,$=id=>document.getElementById(id),act=k=>document.querySelector('[data-act="'+k+'"]');
 const board=$('board'),dialog=$('dialog'),motion=matchMedia('(prefers-reduced-motion:reduce)');
+const mobile=navigator.maxTouchPoints>0||matchMedia('(any-pointer:coarse), (max-width:820px)').matches;
+document.documentElement.classList.toggle('mobile',mobile);
 const paths={
  back:'M19 12H5m6-6-6 6 6 6',help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 4 3q-1 .5-1 2m0 3v.1',
  paint:'M12 2a10 10 0 1 0 0 20q4 0 2-4t3-4q5 0 5-4Q21 2 12 2ZM7 12v.4M10 7v.4M16 8v.4',
@@ -97,8 +99,10 @@ function note(text,ms=2400){
  clearTimeout(noteTimer);$('note').textContent=text;noteTimer=setTimeout(guide,ms)
 }
 function paintCell(i,c){
- const el=cells[i];el.className='cell';
- if(Number(el.dataset.color)!==c){el.innerHTML=c?gem(c):'';el.dataset.color=c}
+ const el=cells[i];
+ if(el.className!=='cell')el.className='cell';
+ if(Number(el.dataset.color)===c)return;
+ el.innerHTML=c?gem(c):'';el.dataset.color=c;
  el.setAttribute('aria-label','Рядок '+(Math.floor(i/8)+1)+', стовпчик '+(i%8+1)+', '+color[c])
 }
 function paint(){
@@ -111,7 +115,11 @@ function paint(){
   const item=s.hand[i],fit=G.canUse(s.board,item);
   el.className='slot'+(item&&!fit?' unsuited':'');el.disabled=!item;
   el.setAttribute('aria-pressed','false');
-  el.innerHTML=item?'<small>'+ (i+1)+'</small>'+piece(item):'<span class="tick">'+icon('check')+'</span>';
+  const tag=item?item.id+'-'+item.color:'empty';
+  if(el.dataset.piece!==tag){
+   el.innerHTML=item?'<small>'+ (i+1)+'</small>'+piece(item):'<span class="tick">'+icon('check')+'</span>';
+   el.dataset.piece=tag
+  }
   el.setAttribute('aria-label',item?'Фігура '+(i+1)+', '+color[item.color]+', блоків '+G.pieces[item.id].tiles.length+(fit?'':', поки немає місця'):'Фігуру поставлено')
  });
  $('mode').innerHTML=icon(mode==='daily'?'day':'grid')+title(mode)+icon('down');
@@ -130,7 +138,9 @@ function unpreview(){
 function release(){
  if(!drag)return;
  const old=drag;drag=null;
- document.body.classList.remove('carrying');hideAim();
+ if(old.frame!=null)cancelAnimationFrame(old.frame);
+ for(const path of old.paths)path.remove();
+ document.body.classList.remove('carrying');board.classList.remove('touchDrag');hideAim();
  slots[old.slot].classList.remove('dragging');
  $('ghost').className='';$('ghost').replaceChildren();
  if(old.el.hasPointerCapture(old.id))old.el.releasePointerCapture(old.id)
@@ -162,7 +172,10 @@ function previewAt(x,y){
  const s=state(),item=s.hand[selected],p=G.pieces[item.id],dirty=new Set();
  const view=G.project(s.board,item,x,y);
  if(view){
-  for(const i of view.added){paintCell(i,item.color);cells[i].classList.add('preview');dirty.add(i)}
+  // Під пальцем пересувається один готовий шар із фігурою, без заміни клітинок.
+  if(!drag?.touch)for(const i of view.added){
+   paintCell(i,item.color);cells[i].classList.add('preview');dirty.add(i)
+  }
   if(view.lines)$('frame').classList.add('charged');
   for(const i of view.removed){cells[i].classList.add('ready');dirty.add(i)}
   if(hinted)for(const i of view.added)cells[i].classList.add('recommended')
@@ -210,7 +223,7 @@ function land(view,next){
    {transform:'translateY(-4%) scale(.97,1.05)',offset:.68},
    {transform:'none'}
   ],280,n*12);
-  animate(tile.querySelector('.gloss'),[{transform:'rotate(-7deg)'},{transform:'translateX(26%) scale(1.28)',offset:.42},{transform:'rotate(-7deg)'}],360,n*18)
+  if(!mobile)animate(tile.querySelector('.gloss'),[{transform:'rotate(-7deg)'},{transform:'translateX(26%) scale(1.28)',offset:.42},{transform:'rotate(-7deg)'}],360,n*18)
  }
 }
 // Промені й хвиля розходяться від щойно поставленої фігури вздовж заповнених ліній.
@@ -226,8 +239,9 @@ function clearLines(view){
   beam.dataset.c=view.filled[view.added[0]];
   fx.append(beam)
  }
- const count=Math.min(6,Math.ceil(48/view.removed.length));
- for(const i of view.removed){
+ const budget=mobile?14:48;
+ for(const [k,i] of view.removed.entries()){
+  const count=Math.min(6,Math.floor((k+1)*budget/view.removed.length)-Math.floor(k*budget/view.removed.length));
   const burst=document.createElement('div'),x=i%8,y=Math.floor(i/8);
   const steps=Math.min(...origins.map(([a,b])=>Math.abs(a-x)+Math.abs(b-y)));
   burst.className='burst';burst.style.left=x*12.5+'%';burst.style.top=y*12.5+'%';
@@ -302,38 +316,61 @@ function atCell(i){
  return previewAt(x-a,y-b)
 }
 function cellIndex(e){
- const r=board.getBoundingClientRect();
+ const r=drag?.rect||board.getBoundingClientRect();
  const x=Math.floor(8*(e.clientX-r.left)/r.width),y=Math.floor(8*(e.clientY-r.top)/r.height);
  return x<0||x>=8||y<0||y>=8?-1:y*8+x
 }
 // На телефоні мініатюра над полем показує навіть клітинки під пальцем.
 const scope=$('scope'),aim=$('aim');
+scope.innerHTML='<i></i>'.repeat(64);
+const miniature=Array.from(scope.children);
 function hideAim(){
  aim.hidden=scope.hidden=true;
  document.body.classList.remove('aiming');
  guide()
 }
 function showAim(d,x,y,view){
- aim.hidden=false;
+ if(aim.hidden){
+  aim.hidden=false;
+  aim.style.setProperty('--spanX',d.p.w*12.5+'%');
+  aim.style.setProperty('--spanY',d.p.h*12.5+'%')
+ }
  aim.style.setProperty('--left',x*12.5+'%');
  aim.style.setProperty('--topEdge',y*12.5+'%');
- aim.style.setProperty('--spanX',d.p.w*12.5+'%');
- aim.style.setProperty('--spanY',d.p.h*12.5+'%');
- aim.classList.toggle('invalid',!view);
- $('note').textContent=view?'Відпусти, щоб поставити фігуру.':'Тут зайнято. Знайди вільне місце.';
+ if(d.valid!==!!view){
+  d.valid=!!view;
+  aim.classList.toggle('invalid',!view);
+  $('note').textContent=view?'Відпусти, щоб поставити фігуру.':'Тут зайнято. Знайди вільне місце.'
+ }
  if(!d.touch)return;
+ // Підсвічуємо суцільні лінії в шарі над полем. Самі блоки не перемальовуються.
+ const lines=view?.clears||[];
+ for(let i=0;i<Math.max(lines.length,d.paths.length);i++){
+  if(!d.paths[i]){
+   const path=document.createElement('span');
+   path.className='path';aim.append(path);d.paths.push(path)
+  }
+  const path=d.paths[i],line=lines[i];
+  path.hidden=!line;
+  if(!line)continue;
+  const row=line.step===1;
+  path.style.cssText=row?'top:'+line.first/8*12.5+'%;left:0;width:100%;height:12.5%':
+   'left:'+line.first*12.5+'%;top:0;width:12.5%;height:100%'
+ }
  if(scope.hidden){
-  scope.innerHTML=state().board.map(c=>'<i data-c="'+c+'"></i>').join('');
+  state().board.forEach((c,i)=>{
+   const cell=miniature[i];cell.className='';
+   if(Number(cell.dataset.c)!==c)cell.dataset.c=c
+  });
   scope.hidden=false;
   document.body.classList.add('aiming')
- }
- for(const i of d.marked||[]){
-  const cell=scope.children[i];
+ }else for(const i of d.marked){
+  const cell=miniature[i];
   cell.className='';cell.dataset.c=state().board[i]
  }
  d.marked=[];
  for(const [dx,dy] of d.p.tiles){
-  const i=(y+dy)*8+x+dx,cell=scope.children[i];
+  const i=(y+dy)*8+x+dx,cell=miniature[i];
   d.marked.push(i);
   cell.dataset.c=state().hand[d.slot].color;
   cell.className=state().board[i]?'held collision':'held'
@@ -374,18 +411,19 @@ function track(e){
  // від краю на сусіднє місце, доки користувач сам не почне рух.
  if(!d.moved&&d.blockedStart!==undefined&&cellIndex(e)===d.blockedStart)return;
  if(!d.moved&&d.el!==board&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<(d.touch?7:3))return;
- const r=board.getBoundingClientRect(),unit=r.width/8,ghost=$('ghost');
+ const r=d.rect??=board.getBoundingClientRect(),unit=r.width/8,ghost=$('ghost');
  if(!d.moved){
   d.moved=true;slots[d.slot].classList.add('dragging');
   ghost.innerHTML=piece(state().hand[d.slot]);ghost.className='show';
   document.body.classList.add('carrying');
-  animate(ghost.firstChild,[{transform:'scale(.8)'},{transform:'none'}],120)
+  if(d.touch)board.classList.add('touchDrag');
+  if(!d.touch)animate(ghost.firstChild,[{transform:'scale(.8)'},{transform:'none'}],120)
  }
  if(d.unit!==unit){ghost.style.setProperty('--unit',unit+'px');d.unit=unit}
  // До рамки можна дотягнути крайній ряд. Далі фігура повертається в лоток.
  const margin=unit*.2;
  if(e.clientX<r.left-margin||e.clientX>r.right+margin||e.clientY<r.top-margin||e.clientY>r.bottom+margin){
-  if(preview){unpreview();hideAim()}
+  if(preview){unpreview();hideAim();d.valid=null}
   ghost.className='show';
   ghost.style.transform='translate3d('+(e.clientX-d.grip.x*unit)+'px,'+(e.clientY-d.grip.y*unit)+'px,0)';
   return
@@ -394,13 +432,13 @@ function track(e){
  if(!aim.hidden&&preview?.x===x&&preview.y===y)return;
  const view=previewAt(x,y);
  // На полі показуємо лише те місце, яке отримає commit().
- ghost.className=view?'':'show blocked';
- if(!view)ghost.style.transform='translate3d('+(r.left+x*unit)+'px,'+(r.top+y*unit)+'px,0)';
+ ghost.className=view?(d.touch?'show snapped':''):'show blocked';
+ if(!view||d.touch)ghost.style.transform='translate3d('+(r.left+x*unit)+'px,'+(r.top+y*unit)+'px,0)';
  showAim(d,x,y,view)
 }
 function beginDrag(e,el,grip,same=false){
  const p=G.pieces[state().hand[selected].id];
- drag={id:e.pointerId,x:e.clientX,y:e.clientY,el,slot:selected,p,grip,moved:false,same,touch:e.pointerType==='touch'};
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,el,slot:selected,p,grip,paths:[],moved:false,same,touch:e.pointerType==='touch'};
  // Слухачі документа працюють і в разі відмови браузера в захопленні.
  try{el.setPointerCapture(e.pointerId)}catch{}
 }
@@ -414,7 +452,21 @@ slots.forEach((el,slot)=>{
  el.oncontextmenu=e=>e.preventDefault();
  el.onclick=e=>{if(!e.detail&&!e.pointerType)keyboardSelect(slot)}
 });
-document.addEventListener('pointermove',track);
+// Обробляємо останнє положення за кадр. На pointerup координати перевіряємо
+// синхронно, навіть якщо швидкий жест завершився до наступного кадру.
+function queueDrag(e){
+ const d=drag;
+ if(!d||d.id!==e.pointerId)return;
+ if(!d.touch){track(e);return}
+ d.latest=e;
+ if(d.frame!=null)return;
+ d.frame=requestAnimationFrame(()=>{
+  d.frame=null;
+  if(d===drag)track(d.latest)
+ })
+}
+document.addEventListener('pointermove',queueDrag,{passive:true});
+window.addEventListener('scroll',()=>{if(drag)drag.rect=null},{passive:true});
 document.addEventListener('pointerup',e=>{
  if(!drag||e.pointerId!==drag.id)return;
  track(e);
@@ -447,6 +499,7 @@ board.onpointerdown=e=>{
  const grip={x:i%8-preview.x+.5,y:Math.floor(i/8)-preview.y+.5};
  beginDrag(e,board,grip);
  if(!preview.view)drag.blockedStart=i;
+ else if(drag.touch)unpreview();
  track(e)
 };
 board.oncontextmenu=e=>{if(drag)e.preventDefault()};

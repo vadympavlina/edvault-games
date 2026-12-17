@@ -174,7 +174,14 @@ function cat(value,hero=false){
   ${hero||value<100?paws:''}
  </svg>`
 }
-function tileMarkup(v){
- const size=[45,41,38,30,25,21,18,16,14][Math.min(String(v).length,9)-1];
- return `<div class="cub">${cat(v)}<b style="font-size:${size}cqi">${v}</b></div>`
+function tilePosition(v){
+ const i=coatIndex(v);
+ return ((i%4)*100/3)+'% '+(Math.floor(i/4)*50)+'%'
+}
+function tileArt(v,useSheet){
+ return useSheet?'<span aria-hidden="true" class="kitten sprite" style="background-position:'+tilePosition(v)+'"></span>':cat(v)
+}
+const tileSize=v=>[45,41,38,30,25,21,18,16,14][Math.min(String(v).length,9)-1]+'cqi';
+function tileMarkup(v,useSheet=false){
+ return `<div class="cub">${tileArt(v,useSheet)}<b style="font-size:${tileSize(v)}">${v}</b></div>`
 }

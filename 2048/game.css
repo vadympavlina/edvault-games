@@ -235,6 +235,26 @@ dialog .portrait svg{width:100%}
 @keyframes breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(1.6px) scale(1.012,.99)}}
 @keyframes perk{0%,58%,65%,100%{transform:none}61%{transform:rotate(-8deg)}63%{transform:rotate(4deg)}}
 
+.sprite{display:block;background:url(tiles.webp) no-repeat;background-size:400% 300%}
+.mobile #board{-webkit-touch-callout:none;--land-x:.93;--land-y:.88}
+.mobile #landscape,.mobile #cells,.mobile #sparks{transform:translateZ(0);contain:layout style}
+.mobile #tiles{isolation:isolate}
+.mobile #buddy :is(.eyes,.tail,.cat-body,.ear){animation:none}
+.mobile .merged .cub{animation-duration:235ms}
+.mobile .merged.discovered .cub{animation-duration:300ms}
+.mobile .merged .cub:after{content:none}
+.mobile .metrics,.mobile #buddy,.mobile .bar{transform:translateZ(0);contain:layout style}
+.puff:after{
+ content:"";position:absolute;inset:-30%;background:url(spark.svg) center/contain no-repeat;
+ animation:scatterCats .34s ease-out both
+}
+@keyframes scatterCats{
+ 0%{opacity:0;transform:scale(.55) rotate(-8deg)}
+ 26%{opacity:1}
+ 60%{opacity:.88;transform:scale(.97)}
+ 100%{opacity:0;transform:scale(1.12) rotate(6deg)}
+}
+
 /* Відскок плитки, окрема реакція вух і мордочки. Позиція клітинки не змінюється. */
 .merged .cub{transform-origin:50% 59%;animation:land 410ms ease-out}
 .merged .eyes{transform-origin:50px 30px;animation:peek 340ms ease-in-out}
@@ -248,7 +268,7 @@ dialog .portrait svg{width:100%}
 .discovered .cub{animation-duration:490ms}
 .discovered .cub:after{animation-duration:450ms}
 @keyframes land{
- 0%{transform:scale(.79,.68)}
+ 0%{transform:scale(var(--land-x,.79),var(--land-y,.68))}
  32%{transform:translateY(-5%) scale(1.065,1.11)}
  56%{transform:translateY(3%) scale(1.035,.94)}
  78%{transform:translateY(-1.5%) scale(.99,1.025)}

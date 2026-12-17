@@ -67,8 +67,8 @@ h1 em:last-child{left:auto;right:10%;width:10%;top:18%;transform:rotate(9deg);an
 .guide{grid-area:guide;text-align:center;position:relative;text-shadow:0 2px 4px #120735,0 0 8px #080026;color:#eeecff;font-size:clamp(14px,calc(var(--panel)*.049),17px);font-weight:530;min-height:2.64em;text-wrap:balance}
 #daily{font-size:14px;display:block;color:#ffeb92;font-weight:680;margin-bottom:6px}
 .arena{grid-area:play;width:var(--size);position:relative;align-self:center;touch-action:none}
-#frame{position:relative;width:100%;aspect-ratio:1;padding:2.6%;border-radius:6.3%;background:linear-gradient(148deg,var(--outer),var(--lower));box-shadow:inset 0 0 0 2px var(--rim),inset 0 4px 2px #fff4,0 7px var(--ledge),0 15px 35px #07011f75;isolation:isolate}
-#board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:100%;height:100%;border-radius:4.3%;box-shadow:0 2px 0 #ffffff30,0 0 0 4px var(--socket);background:var(--socket);touch-action:none}
+#frame{position:relative;width:100%;height:var(--size);border-radius:6.3%;background:linear-gradient(148deg,var(--outer),var(--lower));box-shadow:inset 0 0 0 2px var(--rim),inset 0 4px 2px #fff4,0 7px var(--ledge),0 15px 35px #07011f75;isolation:isolate}
+#board{position:absolute;inset:2.6%;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);border-radius:4.3%;box-shadow:0 2px 0 #ffffff30,0 0 0 4px var(--socket);background:var(--socket);touch-action:none}
 .cell,.block{position:relative;display:block;aspect-ratio:1;min-width:0;min-height:0}
 .cell:before{content:"";position:absolute;inset:3.5%;border-radius:17%;background:linear-gradient(155deg,var(--well2),var(--well));box-shadow:inset 0 3px 4px #08012461,inset 0 0 0 1px #ffffff06,0 1px #ffffff20}
 .cell:nth-child(1):before{border-top-left-radius:28%}
@@ -119,13 +119,15 @@ h1 em:last-child{left:auto;right:10%;width:10%;top:18%;transform:rotate(9deg);an
 .slot .tick{color:var(--rim);font-size:23px}
 #ghost{display:none;position:fixed;top:0;left:0;pointer-events:none;z-index:8;opacity:.98;filter:drop-shadow(0 9px 10px #10082e70)}
 #ghost.show{display:block}
+#ghost.snapped{opacity:.89;filter:none}
+#ghost.snapped .gem{outline:2px solid white;outline-offset:-1px;box-shadow:0 0 7px var(--light)}
 #ghost.blocked{opacity:.37;filter:none}
 .carrying .slot,.carrying #board.target{cursor:grabbing}
 #aim{position:absolute;inset:2.6%;pointer-events:none;--guide:#b5fffb;z-index:3}
 #aim.invalid{--guide:#ff7598}
 #aim i{position:absolute;border-radius:4px;background:var(--guide);opacity:.95}
 #aim i:first-child{left:var(--left);width:var(--spanX);height:1.1%;top:-1.9%;box-shadow:0 calc(var(--size)*.9745) 0 var(--guide)}
-#aim i:last-child{top:var(--topEdge);height:var(--spanY);width:1.1%;left:-1.9%;box-shadow:calc(var(--size)*.9745) 0 0 var(--guide)}
+#aim i:last-of-type{top:var(--topEdge);height:var(--spanY);width:1.1%;left:-1.9%;box-shadow:calc(var(--size)*.9745) 0 0 var(--guide)}
 .aiming h1>*:not(#scope){visibility:hidden}
 #scope{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);gap:1px;position:absolute;left:50%;top:50%;height:98%;aspect-ratio:1;transform:translate(-50%,-50%) rotate(4deg);padding:4px;border-radius:12%;background:var(--socket);box-shadow:0 0 0 2px var(--rim),0 4px 16px #0d032c77;pointer-events:none}
 #scope i{border-radius:20%;background:var(--face,var(--well));opacity:.65}
@@ -133,11 +135,11 @@ h1 em:last-child{left:auto;right:10%;width:10%;top:18%;transform:rotate(9deg);an
 #scope .collision{background:#ff174c;box-shadow:0 0 0 1.2px #ff93ab}
 #board.target{cursor:crosshair}
 .cell.preview .gem{opacity:.88;outline:2px solid white;outline-offset:-1px;box-shadow:0 0 12px var(--light)}
-.cell.ready .gem{box-shadow:0 0 14px var(--face),inset 0 0 0 2px #fff;filter:brightness(1.2)}
-.cell.ready{z-index:1}
+#board:not(.touchDrag) .cell.ready .gem{box-shadow:0 0 14px var(--face),inset 0 0 0 2px #fff;filter:brightness(1.2)}
+#board:not(.touchDrag) .cell.ready{z-index:1}
 #frame:after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;opacity:0;box-shadow:0 0 19px #abfaff88,inset 0 0 0 2px #d5ffff;transition:opacity .13s}
 #frame.charged:after{opacity:1}
-.cell.wrong:after{content:"";position:absolute;inset:4%;background:#ff316567;box-shadow:inset 0 0 0 2px #ff839e;border-radius:17%;z-index:1}
+#board:not(.touchDrag) .cell.wrong:after{content:"";position:absolute;inset:4%;background:#ff316567;box-shadow:inset 0 0 0 2px #ff839e;border-radius:17%;z-index:1}
 .cell.recommended .gem{animation:hint 1.1s infinite alternate}
 @keyframes hint{from{opacity:.54}to{opacity:1;filter:brightness(1.22)}}
 
@@ -273,5 +275,26 @@ dialog .robot{width:38%}
  header i{font-size:14px}nav{gap:4px}nav button{width:32px;min-height:32px}
  .controls button,.controls .gold,.actions button{min-height:37px;font-size:12px}
  dialog{padding:17px}dialog h2{font-size:22px}
+}
+/* На сенсорному екрані не перефарбовуємо ціле небо та кожен блок під час жесту. */
+.mobile .sky:before{animation:none;opacity:.55;position:absolute}
+.mobile [data-theme=space] .sky{filter:none}
+.mobile .slot .piece,.mobile #ghost,.mobile .cell.ready .gem{filter:none}
+.mobile #ghost.show{will-change:transform}
+.mobile .sky,.mobile #board,.mobile #aim,.mobile #note,.mobile #sparks{transform:translateZ(0);contain:layout style}
+.mobile #scope{transform:translate3d(-50%,-50%,0) rotate(4deg);contain:layout style}
+.mobile #ghost.blocked{opacity:.75}
+.mobile #ghost.blocked .gem{outline:2px solid #ff86a8;outline-offset:-1px}
+.mobile #ghost.blocked .gem:after{inset:0;background:#ff315caa;border-radius:inherit}
+#aim .path{position:absolute;pointer-events:none;border-radius:calc(var(--size)*.02);outline:2px solid #fff;outline-offset:-2px;background:#fff3;box-shadow:0 0 9px #b8fffe88}
+.mobile #frame:after{transition:none}
+.mobile .carrying #bot,.mobile .carrying h1 em{animation-play-state:paused}
+.mobile .burst .gem{animation-name:popLight}
+.mobile .beam:before{box-shadow:0 0 10px 3px var(--light),0 0 18px 4px var(--face)}
+.mobile .burst b:before{box-shadow:none}
+@keyframes popLight{
+ 0%{transform:scale(1)}
+ 46%{transform:scale(1.12);opacity:1}
+ 100%{transform:scale(.18) rotate(14deg);opacity:0}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}

@@ -35,7 +35,9 @@ try{
   if(touch){
    const client=await p.context().newCDPSession(p);
    const send=(type,touchPoints)=>client.send('Input.dispatchTouchEvent',{type,touchPoints});
-   await send('touchStart',[{x,y}]);await send('touchMove',[{x:x-98,y}]);await send('touchEnd',[])
+   await send('touchStart',[{x,y}]);await send('touchMove',[{x:x-98,y}]);
+   await p.waitForFunction(()=>state().moves===1);
+   await send('touchMove',[{x:x-140,y}]);await send('touchEnd',[])
   }else{
    await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x-100,y,{steps:4});await p.mouse.up()
   }

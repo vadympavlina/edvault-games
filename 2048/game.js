@@ -2,6 +2,8 @@
 const $=id=>document.getElementById(id);
 const E=CatPuzzle, key='edvault-catcity-1',modal=$('modal'),board=$('board');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+const mobile=navigator.maxTouchPoints>0||matchMedia('(any-pointer:coarse), (max-width:820px)').matches;
+document.documentElement.classList.toggle('mobile',mobile);
 const dirNames={left:'ліворуч',up:'вгору',right:'праворуч',down:'вниз'};
 const arrow=d=>icon(d==='down'?'arrowDown':d);
 const catName=v=>kittens[Math.log2(v)-1][0];
@@ -24,12 +26,21 @@ function read(){
   }
  }catch{}
 }
+let saveTimer=null;
 function save(){
+ clearTimeout(saveTimer);saveTimer=null;
  try{localStorage.setItem(key,JSON.stringify({mode,sound,buddy,unlocked,games}))}
  catch{
   if(!saveFailed){banner('Сховище недоступне. Прогрес залишиться до закриття вкладки.');saveFailed=true}
  }
 }
+// Пишемо історію між серіями свайпів. Перед згортанням вкладки записуємо одразу.
+function saveTurn(){
+ if(!mobile)return save();
+ if(saveTimer===null)saveTimer=setTimeout(save,250)
+}
+function flush(){if(saveTimer!==null)save()}
+window.addEventListener('pagehide',flush);
 function newGame(){
  const day=dayKey(),seed=mode==='daily'?day:mode==='classic'&&!games.classic?17885:Math.floor(Math.random()*4294967296);
  const old=games[mode];
@@ -70,7 +81,8 @@ function banner(text){
 }
 function xy(i){
  const n=config().size;
- return 'translate('+(i%n)* (100+spacing())+'%,'+Math.floor(i/n)*(100+spacing())+'%)'
+ const x=(i%n)*(100+spacing()),y=Math.floor(i/n)*(100+spacing());
+ return mobile?'translate3d('+x+'%,'+y+'%,0)':'translate('+x+'%,'+y+'%)'
 }
 const spacing=()=>config().size===4?7:6;
 function clearHint(){
@@ -96,9 +108,10 @@ function paint(){
 function updateStats(){
  const g=current();
  for(const [id,num] of [['score',g.s.score],['best',g.best]]){
-  $(id).textContent=num;$(id).classList.toggle('long',num>9999)
+  if($(id).textContent!==String(num)){$(id).textContent=num;$(id).classList.toggle('long',num>9999)}
  }
- $('count').textContent=Math.log2(unlocked)+' / 11';
+ const count=Math.log2(unlocked)+' / 11';
+ if($('count').textContent!==count)$('count').textContent=count;
  $('undo').disabled=!g.history.length;
  $('daily').hidden=mode!=='daily';
  if(mode==='daily')$('daily').innerHTML='Ціль · '+config().goal+'<br> Ходів · '+(config().limit-g.s.moves);
@@ -112,10 +125,25 @@ function animate(el,frames,duration,easing='ease-out'){
 }
 // Під час руху зовнішній елемент змінює місце, а всередині нього котик стискається.
 const prototypes=new Map();
+let useSheet=false;
+if(mobile){
+ // Доки зображення не завантажилось, лишаємо звичайну векторну графіку.
+ const sheet=new Image();
+ sheet.onload=()=>{
+  if(useSheet)return;
+  useSheet=true;
+  prototypes.clear();
+  for(const tile of $('tiles').children){
+   tile.querySelector('.kitten').outerHTML=tileArt(Number(tile.dataset.value),true)
+  }
+ };
+ sheet.src='tiles.webp';
+ useSheet=sheet.complete&&sheet.naturalWidth>0
+}
 function makeTile(v,i){
  if(!prototypes.has(v)){
   const node=document.createElement('div');
-  node.className='tile';node.dataset.value=v;node.innerHTML=tileMarkup(v);
+  node.className='tile';node.dataset.value=v;node.innerHTML=tileMarkup(v,useSheet);
   prototypes.set(v,node)
  }
  const tile=prototypes.get(v).cloneNode(true);
@@ -123,17 +151,18 @@ function makeTile(v,i){
 }
 function slideTiles(result,dir,ms){
  $('sparks').replaceChildren();
+ let slide=null;
  const alongX=dir==='left'||dir==='right';
  const targets=new Map(result.paths.map(({from,to})=>[from,to]));
  for(const el of $('tiles').children){
-  el.classList.remove('merged','discovered');
   const from=+el.dataset.i,to=targets.get(from)??from;
+  if(!mobile||result.merges.includes(to))el.classList.remove('merged','discovered');
   if(from!==to){
    el.style.transform=xy(to);
    el.style.zIndex='2';
-   animate(el,[{transform:xy(from)},{transform:xy(to)}],ms,'cubic-bezier(.34,.04,.58,1)')
+   if(ms)slide=animate(el,[{transform:xy(from)},{transform:xy(to)}],ms,'cubic-bezier(.22,.07,.38,1)')
   }
-  if(!ms||!result.merges.includes(to))continue;
+  if(mobile||!ms||!result.merges.includes(to))continue;
   const cub=el.firstElementChild;
   const squeeze=alongX?'scale(.72,1.02)':'scale(1.02,.72)';
   animate(cub,[
@@ -141,13 +170,20 @@ function slideTiles(result,dir,ms){
    {transform:squeeze}
   ],ms,'ease-in');cub.style.transform=squeeze;
  }
- return targets
+ return {targets,slide}
 }
 
 // Верхня межа кількості частинок спільна для всіх пар одного ходу.
 function burst(i,v,count,special){
  const fx=document.createElement('div');
  fx.className='burst';fx.style.transform=xy(i);
+ if(mobile){
+  // Зірки та сердечка рухаються разом в одному шарі.
+  fx.classList.add('puff');
+  $('sparks').append(fx);
+  setTimeout(()=>fx.remove(),440);
+  return
+ }
  const [,light,color]=kittens[coatIndex(v)];
  fx.style.setProperty('--shine',color);
  fx.innerHTML='<span class="ring"></span>';
@@ -192,7 +228,7 @@ function cheer(result,discovery){
    {transform:'translateY(2%) scale(1.05,.95)',offset:.7},
    {transform:'none'}
   ],length);
-  hero.querySelectorAll('.mitten').forEach((el,k)=>{
+  if(!mobile)hero.querySelectorAll('.mitten').forEach((el,k)=>{
    animate(el,[{transform:'none'},{transform:'translateY(-8px)',offset:k ? .52 : .36},{transform:'none'}],length)
   });
   if(discovery)animate($('album'),[{transform:'none'},{transform:'scale(1.09) rotate(-3deg)'},{transform:'none'}],420)
@@ -207,28 +243,43 @@ function cheer(result,discovery){
  if(anim)anim.onfinish=()=>tip.remove();else tip.remove()
 }
 function renderTiles(result,targets,discovery){
- const layer=$('tiles'),settled=new Set();
+ const layer=$('tiles'),settled=new Set(),reuse=new Map();
  if(!result)layer.replaceChildren();
  // Залишаємо в DOM усі плитки, які не злились, навіть якщо вони проїхали через іншу пару.
  for(const el of Array.from(layer.children)){
   const i=targets.get(+el.dataset.i)??+el.dataset.i;
-  if(result.merges.includes(i)){el.remove();continue}
-  el.style.zIndex='';el.dataset.i=i;settled.add(i)
+  if(result.merges.includes(i)){
+   if(mobile&&useSheet&&!reuse.has(i))reuse.set(i,el);
+   else el.remove();
+   continue
+  }
+  if(i!==+el.dataset.i){el.style.zIndex='';el.dataset.i=i}
+  settled.add(i)
  }
  state().board.forEach((v,i)=>{
   if(!v||settled.has(i))return;
-  const el=makeTile(v,i);
-  layer.append(el);
+  let el=reuse.get(i);
+  if(el){
+   // На телефоні змінюємо зображення й число, не перебудовуючи плитку.
+   const cub=el.firstElementChild;
+   cub.spawn?.cancel();
+   el.dataset.i=i;el.dataset.value=v;el.style.zIndex='';
+   cub.firstElementChild.style.backgroundPosition=tilePosition(v);
+   cub.lastElementChild.style.fontSize=tileSize(v);
+   cub.lastElementChild.textContent=v
+  }else{
+   el=makeTile(v,i);layer.append(el)
+  }
   // Коли наступний рух уже в черзі, не запускаємо ефект, який одразу перерветься.
   if(!result||reduce.matches||pending.length)return;
   if(i===result.spawned){
-   animate(el.firstElementChild,[{transform:'scale(.43)',opacity:.15},{transform:'scale(1.04)',offset:.72},{transform:'scale(1)'}],180);
+   el.firstElementChild.spawn=animate(el.firstElementChild,[{transform:'scale(.43)',opacity:.15},{transform:'scale(1.04)',offset:.72},{transform:'scale(1)'}],180);
    return
   }
   const special=discovery&&v===unlocked;
   el.classList.add('merged');
   if(special)el.classList.add('discovered');
-  burst(i,v,result.merges.length,special)
+  if(!mobile||special||result.merges.indexOf(i)<3)burst(i,v,result.merges.length,special)
  });
  board.setAttribute('aria-label',config().size+' на '+config().size+'. '+state().board.map(x=>x||'пусто').join(', '));
  $('spoken').textContent='Рахунок '+state().score+'. Найбільша плитка '+Math.max(...state().board)
@@ -263,9 +314,10 @@ function turn(dir){
  const max=Math.max(...g.s.board),discovery=max>unlocked&&max<=2048;
  if(discovery)unlocked=max;
  if(E.status(g.s,mode)==='won')g.won=true;
- save();updateStats();
- const ms=reduce.matches?0:pending.length?70:r.gain?138:106;
- const targets=slideTiles(r,dir,ms);
+ updateStats();
+ const ms=reduce.matches?0:pending.length?88:r.gain?132:112;
+ const {targets,slide}=slideTiles(r,dir,ms);
+ saveTurn();
  if(!r.gain)play([310]);
  function finish(){
   frameTimer=null;
@@ -283,7 +335,15 @@ function turn(dir){
   }
   if(pending.length)turn(pending.shift())
  }
- if(ms)frameTimer=setTimeout(finish,ms);else finish()
+ // Об’єднуємо плитки на останньому кадрі руху, навіть коли екран пропустив кадр.
+ if(!slide){finish();return}
+ const settle=()=>{
+  if(frameTimer!==fallback)return;
+  clearTimeout(fallback);finish()
+ };
+ const fallback=setTimeout(settle,ms+250);
+ frameTimer=fallback;
+ slide.finished.then(settle,settle)
 }
 function toolLabel(el,k,title){
  el.innerHTML=icon(k);el.title=title;el.setAttribute('aria-label',title)
@@ -302,7 +362,7 @@ function popup(kind,title,content,close=true){
  modal.scrollTop=0
 }
 const button=(label,act,primary=false)=>'<button class="press '+(primary?'gold':'')+'" data-action="'+act+'">'+label+'</button>';
-const mini=v=>'<div class="mini"><div class="tile">'+tileMarkup(v)+'</div></div>';
+const mini=v=>'<div class="mini"><div class="tile">'+tileMarkup(v,useSheet)+'</div></div>';
 function outcome(){
  const status=E.status(state(),mode);
  if(status==='playing')return false;
@@ -383,21 +443,27 @@ document.addEventListener('keydown',e=>{
  const dir={ArrowUp:'up',ArrowLeft:'left',ArrowDown:'down',ArrowRight:'right',KeyA:'left',KeyW:'up',KeyS:'down',KeyD:'right'}[e.code];
  if(dir){e.preventDefault();if(!e.repeat)turn(dir)}
 });
+// За виразного свайпу реагуємо ще під пальцем. Короткі жести уточнюємо при відпусканні.
+function swipe(e,released){
+ if(!drag||drag.id!==e.pointerId)return;
+ const {x,y,threshold}=drag,dx=e.clientX-x,dy=e.clientY-y;
+ const far=Math.max(Math.abs(dx),Math.abs(dy)),near=Math.min(Math.abs(dx),Math.abs(dy));
+ if(released)drag=null;
+ if(far<threshold||(!released&&(far<near*1.25||far<threshold*1.25)))return;
+ drag=null;
+ turn(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'))
+}
 board.onpointerdown=e=>{
  if(!e.isPrimary||e.button!==0){drag=null;return}
- board.setPointerCapture(e.pointerId);
- drag={x:e.clientX,y:e.clientY,id:e.pointerId}
+ drag={x:e.clientX,y:e.clientY,id:e.pointerId,threshold:Math.max(14,board.clientWidth*.042)};
+ try{board.setPointerCapture(e.pointerId)}catch{}
 };
-board.onpointerup=e=>{
- if(!drag||e.pointerId!==drag.id)return;
- const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag=null;
- if(Math.max(Math.abs(dx),Math.abs(dy))<Math.max(14,board.clientWidth*.042))return;
- turn(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'))
-};
-board.onlostpointercapture=board.onpointercancel=()=>{drag=null};
+board.onpointermove=e=>{if(e.pointerType==='touch')swipe(e,false)};
+board.onpointerup=e=>swipe(e,true);
+board.onlostpointercapture=board.onpointercancel=e=>{if(drag?.id===e.pointerId)drag=null};
 board.oncontextmenu=e=>e.preventDefault();
 window.addEventListener('blur',()=>{drag=null;pending=[]});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncDay()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){drag=null;pending=[];flush()}else syncDay()});
 document.addEventListener('fullscreenchange',updateTools);
 $('landscape').innerHTML=catPalette()+skyline();
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
