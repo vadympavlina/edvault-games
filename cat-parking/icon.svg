@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="paint" x2="0" y2="1"><stop stop-color="#ff8585"/><stop offset="1" stop-color="#d81f43"/></linearGradient>
+<linearGradient id="ginger" x2="0" y2="1"><stop stop-color="#ffda87"/><stop offset="1" stop-color="#ff8e35"/></linearGradient>
+</defs>
+<path d="M10 28Q4-7 20 9Q31 4 44 9Q60-7 54 28C54 48 10 48 10 28Z" fill="url(#ginger)" stroke="#572f33" stroke-width="3"/>
+<ellipse cx="32" cy="30" rx="15" ry="8" fill="#fff7d8"/>
+<g fill="#361f2e"><circle cx="21" cy="22" r="4.7"/><circle cx="43" cy="22" r="4.7"/><path d="M28 28h8q-4 10-8 0"/></g>
+<path d="M10 51v6m44-6v6" stroke="#132740" stroke-width="11" stroke-linecap="round"/>
+<rect x="2" y="34" width="60" height="22" rx="9" fill="url(#paint)" stroke="#152b4d" stroke-width="3"/>
+<circle cx="13" cy="45" r="6" fill="#fff8b9"/><circle cx="51" cy="45" r="6" fill="#fff8b9"/>
+<path d="M24 45h16" stroke="#232d48" stroke-width="5" stroke-linecap="round"/>
+</svg>
