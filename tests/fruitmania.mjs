@@ -23,6 +23,7 @@ async function layout(p) {
 }
 async function touch(p,engine) {
   await p.goto(root);
+  await p.locator('.slide-nav [aria-label="Фруктоманія"]').tap();
   await p.locator('.hero [data-play="4"]').tap();
   await p.waitForURL(url);
   await layout(p);

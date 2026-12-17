@@ -199,6 +199,9 @@ dialog{border:1px solid #ffffff15;scrollbar-width:thin;animation:enter .2s ease-
  .actions{gap:14px}
  .scenery{background-position:60% 45%}
 }
+@media(min-width:941px) and (max-width:1040px){
+ .slide-nav [data-to]{width:45px;height:36px}
+}
 @media(min-width:941px) and (max-height:820px){
  #sidebar{padding-top:14px}
  #sidebar h3{margin:11px 4px 8px;padding-top:14px}
@@ -242,6 +245,10 @@ dialog{border:1px solid #ffffff15;scrollbar-width:thin;animation:enter .2s ease-
  .hero .favorite{width:46px;height:46px}
  .slide-nav{right:14px;bottom:14px}
  .scenery{background-position:55% center}
+}
+@media(min-width:671px) and (max-width:720px){
+ .slide-nav{gap:4px}
+ .slide-nav [data-to]{width:42px;height:34px}
 }
 @media(max-width:670px){
  :root{--gutter:16px;--bar:64px;--gap:12px;--radius:16px}

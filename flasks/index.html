@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#211641">
+<title>Кольорові колби · Edvault Games</title>
+<meta name="description" content="Переливай чарівні зілля, збирай кожен колір в окрему колбу й відкрий 60 рівнів. Головоломка українською з підказками та без таймера.">
+<link rel="icon" href="icon.svg">
+<link rel="canonical" href="https://games.edvault.online/flasks/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="uk_UA">
+<meta property="og:site_name" content="Edvault Games">
+<meta property="og:title" content="Кольорові колби · Edvault Games">
+<meta property="og:description" content="Збери кожне зілля в окрему колбу. 60 головоломок у чарівній лабораторії.">
+<meta property="og:url" content="https://games.edvault.online/flasks/">
+<meta property="og:image" content="https://games.edvault.online/flasks/cover.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Кольорові колби з чарівними зіллями в нічній лабораторії.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Кольорові колби · Edvault Games">
+<meta name="twitter:image" content="https://games.edvault.online/flasks/cover.png">
+<link rel="preload" href="lab.webp" as="image">
+<link rel="stylesheet" href="lab.css">
+<script defer src="engine.js"></script>
+<script defer src="levels.js"></script>
+<script defer src="art.js"></script>
+<script defer src="play.js"></script>
+</head>
+<body>
+<div id="lab" aria-hidden="true"></div>
+<div id="app">
+<header>
+ <a href="../" aria-label="До каталогу Edvault Games"><svg viewBox="0 0 24 24"><path d="M21 12H3l7-7M3 12l7 7"/></svg><img src="../assets/logo.svg" alt=""><span>Edvault Games</span></a>
+ <nav aria-label="Налаштування">
+  <button id="patterns" aria-label="Символи на кольорах" title="Символи на кольорах" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 2 7 10h10zM3 14h7v7H3z"/><circle cx="17.5" cy="17.5" r="4"/></svg></button>
+  <button id="sound" aria-label="Звук" title="Звук" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M2 9h5l6-5v16l-6-5H2z" fill="currentColor"/><path class="on" d="M16 9q3 3 0 6M19 5q6 7 0 14"/><path class="off" d="m17 10 5 5m-5 0 5-5"/></svg></button>
+  <button id="help" aria-label="Як грати" title="Як грати"><svg viewBox="0 0 24 24"><path d="M7 8a5 5 0 1 1 8 4c-2 1-3 1-3 3M12 20v.1" stroke-width="3.1"/></svg></button>
+ </nav>
+</header>
+<main>
+ <h1><canvas id="title" width="1180" height="462">Кольорові колби</canvas></h1>
+ <div class="stats">
+  <button id="level" title="Вибрати рівень"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Рівень <b id="number">1</b><svg class="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <span class="meter" aria-label="Готові колби"><svg viewBox="0 0 24 24"><path d="M8 3h8m-6 0v6l-7 10q-1 2 2 2h14q3 0 2-2L14 9V3M8 13h8"/></svg><b id="done"></b></span>
+  <span class="moves">Ходи <b id="moves">0</b></span>
+ </div>
+ <section id="rack" aria-label="Колби із зіллям"></section>
+ <div id="message"><p role="status" id="tip"></p></div>
+ <div class="actions">
+  <button id="undo" title="Повернути хід (Z)"><svg viewBox="0 0 24 24"><path d="M10 4 3 11l7 7m-6-7h9q8 0 8 9"/></svg>Хід назад</button>
+  <button id="hint" class="gold" title="Підказка (H)"><svg viewBox="0 0 24 24"><path d="M9 17c0-4-4-4-4-9 0-8 14-8 14 0 0 5-4 5-4 9ZM10 21h4M12 17v-6m-2-2 2 2 2-2"/></svg>Підказка</button>
+  <button id="reset" title="Почати спочатку"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>Заново</button>
+ </div>
+</main>
+</div>
+<canvas id="scene" aria-hidden="true"></canvas>
+<canvas id="pour" aria-hidden="true"></canvas>
+<dialog aria-labelledby="heading">
+ <div id="popup">
+  <button id="close" aria-label="Закрити"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+  <h2 id="heading"></h2>
+  <div id="content"></div>
+  <div id="buttons"></div>
+ </div>
+</dialog>
+</body>
+</html>
