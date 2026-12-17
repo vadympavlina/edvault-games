@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-const {Jar,W,dt,hand,floor,grace,line,radii,max,points} = require('../fruitmania/engine.js');
+const {Jar,W,dt,joinTime,hand,floor,grace,line,radii,max,points} = require('../fruitmania/engine.js');
 
 function advance(j,seconds) {
   for (let i=0;i<Math.round(seconds/dt);i++) j.step();
@@ -22,13 +22,20 @@ function inside(j) {
 
 // Default aim, actual first target, one throw -> two merges, no extra drop.
 const game=new Jar(seeded(1));
+const timestamps=[];
+game.onMerge=()=>timestamps.push(game.fruits[0].age);
 assert.ok(game.asleep);
-assert.ok(Math.abs(game.landing(W/2)-(floor-3*radii[0]))<1);
+const guide={};
+assert.ok(Math.abs(game.landing(W/2,guide)-(floor-3*radii[0]))<1);
+assert.equal(guide.match.kind,game.current);
+game.landing(20,guide);
+assert.equal(guide.match,null);
 assert.equal(game.drop(W/2),true);
 assert.equal(game.drop(W/2),false);
 advance(game,5);
 assert.equal(game.score,points[1]+2*points[2]);
 assert.equal(game.chain,2);
+assert.ok(timestamps[1]-timestamps[0]>=joinTime-dt);
 assert.equal(game.moves,1);
 assert.ok(game.asleep);
 assert.equal(game.bag.length,8);
@@ -71,7 +78,18 @@ for (let i=0;i<=max;i++) {
 }
 const triple=empty();
 for (let x of [90,121,152]) triple.add(0,x,400);
-advance(triple,.1);
+advance(triple,joinTime*.5);
+assert.equal(triple.joins.length,1);
+assert.equal(triple.score,0);
+const mid=JSON.parse(JSON.stringify(triple.save()));
+const restored=new Jar();
+assert.ok(restored.restore(mid));
+assert.equal(restored.joins.length,1);
+assert.ok(!restored.restore({...mid,joins:[[0,0,0]]}));
+assert.ok(!restored.restore({...mid,joins:[[0,1,.1],[1,2,.1]]}));
+advance(triple,.2);
+advance(restored,.2);
+assert.deepEqual(restored.save(),triple.save());
 assert.equal(triple.fruits.length,2);
 assert.equal(triple.score,points[1]);
 
@@ -92,6 +110,46 @@ b.y=line;
 advance(danger,grace+.1);
 assert.ok(danger.over);
 assert.equal(danger.drop(110),false);
+
+// Side impacts compress horizontally. Glancing blows should cause rotation.
+const wall=empty();
+const fruit=wall.add(2,radii[2]+1,200);
+fruit.vx=-480; fruit.vy=260;
+wall.step();
+assert.ok(fruit.vx>0 && fruit.hit>0 && Math.abs(fruit.normal)===Math.PI/2);
+assert.ok(fruit.spin>0);
+const light=empty(),heavy=empty();
+for(const [sim,tier] of [[light,1],[heavy,10]]) {
+  sim.add(tier,180,floor-radii[tier]-.1).vy=485;
+  sim.step();
+}
+assert.ok(light.fruits[0].vy<heavy.fruits[0].vy);
+const old=JSON.parse(JSON.stringify(saved));
+delete old.joins;
+for(const b of old.fruits) delete b.spin;
+assert.ok(new Jar().restore(old));
+// Six physical joins in a tower. The last one must respect the ×5 cap.
+const tower=empty(),gains=[];
+tower.onMerge=event=>gains.push(event.gain);
+let top=floor;
+for (const kind of [5,4,3,2,1,0,0]) {
+  tower.add(kind,W/2,top-radii[kind]);
+  top-=2*radii[kind];
+}
+advance(tower,3);
+assert.deepEqual(gains,[5,24,66,144,275,425]);
+assert.equal(tower.fruits[0].kind,6);
+assert.equal(tower.score,939);
+assert.equal(tower.joins.length,0);
+assert.ok(tower.asleep);
+
+// A successful last-second match is already disarming the overflow timer.
+const rescue=empty();
+rescue.add(1,80,line).age=1;
+rescue.add(1,123,line).age=1;
+rescue.alert=grace-dt/2;
+advance(rescue,1.5);
+assert.ok(!rescue.over && rescue.score===points[2]);
 
 let peak=0,throws=0;
 for(let i=1;i<=8;i++) {

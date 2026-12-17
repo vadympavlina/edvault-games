@@ -46,7 +46,7 @@ const games = [{
  badge:'Головоломка',keywords:'блоки фігури космос робот рядки лінії комбо головоломка пазл кубики логіка blockomania',
  desc:'Складай фігури на полі 8×8 й очищуй лінії. Збирай комбо, бий власний рекорд або пройди виклик дня за 25 ходів.'
 },{
- title:'Фруктоманія',cat:'arcade',url:'fruitmania/',cover:'fruitmania/card.webp',banner:'fruitmania/banner.webp',
+ title:'Фруктоманія',cat:'arcade',url:'fruitmania/',cover:'fruitmania/card.webp?v=2',banner:'fruitmania/banner.webp?v=2',
  badge:'Нова гра',keywords:'фрукти кавун вишня сад фруктики комбо фізика об’єднання головоломка злиття фрукт fruitmania merge',
  desc:'Кидай фрукти в банку та з’єднуй однакові. Збирай комбо й вирости велетенський кавун!'
 }];
