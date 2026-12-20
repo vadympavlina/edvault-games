@@ -67,7 +67,7 @@ const games = [{
  desc:'Допоможи Лумо розвіяти чари двох світів. Стрибай між островами, лови вітер і збери 72 зірки на 24 рівнях!'
 },{
  title:'Хмарочос',cat:'arcade',url:'skyscraper/',cover:'skyscraper/card.webp?v=2',banner:'skyscraper/banner.webp?v=2',
- badge:'Нова гра',keywords:'будувати вежа кран будівництво місто будинки поверхи висота один дотик космос хмарочос skyscraper tower',
+ badge:'Аркада',keywords:'будувати вежа кран будівництво місто будинки поверхи висота один дотик космос хмарочос skyscraper tower',
  desc:'Скидай поверхи одним дотиком. Влучай у центр, відкривай нові стилі та збудуй вежу від набережної до зірок!'
 }];
 // Порядок у games визначає збережені ідентифікатори в обраному й історії.
@@ -90,12 +90,16 @@ function save(key){
  catch {notice('Зміни доступні до закриття сторінки');}
 }
 const tabNames={home:'Головна',heart:'Обране',recent:'Нещодавні'};
+// Нові ігри додаємо в кінець games. Міняємо порядок лише в копії списку ID.
+const freshLimit=4;
+const releases=playable.map(g=>g.id).reverse();
 const sections={
  popular:{name:'Популярні ігри',symbol:'fire',ids:games.filter(g=>g.popular).map(g=>g.id)},
- fresh:{name:'Новинки',symbol:'new',ids:games.map(g=>g.id).reverse()},
+ fresh:{name:'Новинки',symbol:'new',ids:releases.slice(0,freshLimit)},
+ other:{name:'Інші ігри',symbol:'arcade',ids:releases.slice(freshLimit)},
  pair:{name:'На двох',symbol:'pair',ids:games.filter(g=>g.pair).map(g=>g.id)}
 };
-const labels={...categories,...tabNames,play:'Можна грати',popular:sections.popular.name,fresh:sections.fresh.name};
+const labels={...categories,...tabNames,play:'Можна грати',popular:sections.popular.name,fresh:sections.fresh.name,other:sections.other.name};
 const color={pair:'#f194cd',race:'#ffa669',arcade:'#a68cff',brain:'#55dbca',sport:'#8add80',sim:'#6cc2ff',adventure:'#ffc76b',learn:'#a797ff',play:'#c3ff72',all:'#b3a2ff',fresh:'#b59aff',popular:'#ff9459'};
 const art=id=>`<div aria-hidden="true" class="art" style="background-image:url(${games[id].cover})"></div>`;
 const fav = id => `<button class="favorite" data-heart="${id}" aria-label="Обране · ${games[id].title}" aria-pressed="${saved.heart.includes(id)}">${icon('heart')}</button>`;
@@ -184,7 +188,7 @@ function feature(){
  return `<section class="hero${g.title.length>17?' long-title':''}" aria-label="Рекомендовані ігри">
    <div class="scenery" style="background-image:url(${g.banner})"></div>
    <div class="hero-info">
-     <div class="eyebrow">${icon('bolt')}${g.badge||'Вибір редакції'}</div>
+     <div class="eyebrow">${icon('bolt')}${g.id===releases[0]?'Нова гра':g.badge||'Вибір редакції'}</div>
      <h1><button data-open="${g.id}">${g.title}</button></h1>
      <div class="meta">${icon(g.cat)}${categories[g.cat]}<i></i>${player(g)}</div>
      <p>${g.desc}</p>
@@ -204,7 +208,7 @@ function setSlide(id){
 function shelf(key){
  const {name,symbol,ids}=sections[key];
  if(!ids.length)return "";
- return `<section class="shelf" aria-label="${name}">
+ return `<section class="shelf" data-section="${key}" aria-label="${name}">
    <div class="section-title">${icon(symbol)}<h2>${name}</h2>
      <button class="more" aria-label="Усі · ${name}" data-page="${key}">Усі ${icon('right')}</button>
      <div class="stepper">
