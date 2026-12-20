@@ -13,11 +13,15 @@
   let skin=Grove.skins.findIndex((_,i)=>i===data?.skin && unlocked(i));
   if(skin<0) skin=0;
   let sound=data?.sound!==false, audio, frame=0, last=0, elapsed=0, clock=0, ready=0;
-  let angle=0, effect=null, previous=best[mode], dialogType='', pointer, message, opening=false;
+  let angle=0, effect=null, previousEffect=null, previous=best[mode], dialogType='', pointer, message, opening=false;
+  let swipes=data?.swipes===true, slowFrames=0, pixelLimit=2, paintedMode=-1, threshold=10;
+  const arrows=Array.from(document.querySelectorAll('[data-dir]'));
+  const board=$('board'), grass=$('grass'), field=$('field'), trail=$('trail');
+  const gestures=new Map();
   const isPlaying=()=>game && !game.end && !panel.open;
   function save(){
     try {
-      localStorage.setItem(key,JSON.stringify({best,mode,skin,sound,run:game && Snake.snapshot(game)}));
+      localStorage.setItem(key,JSON.stringify({best,mode,skin,sound,swipes,run:game && Snake.snapshot(game)}));
     } catch {}
   }
   function note(frequency,duration=.11,delay=0){
@@ -63,25 +67,30 @@
     $('arena').hidden=$('pause').hidden=!active;
     $('lobby').hidden=$('help').hidden=$('skins').hidden=active;
     $('toast').classList.remove('visible');
+    $('arena').classList.toggle('swipes',swipes);
     if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
   }
   function draw(){
     if(!game)return;
-    Grove.render($('board'),game,{skin,progress:Math.min(elapsed/Snake.period(game),1),angle,time:clock,ready,effect,reduced});
+    Grove.render(board,game,{trail,skin,progress:Math.min(elapsed/Snake.period(game),1),angle,time:clock,ready,effect,previousEffect,reduced});
   }
   function fit(){
     if(!game)return;
-    const w=$('field').getBoundingClientRect().width;
-    const resolution=Math.max(16,Math.round(Math.min(1456,w*Math.min(devicePixelRatio||1,2))/16)*16);
-    for(const id of ['grass','board']){
-      const c=$(id);
-      if(c.width!==resolution || c.height!==resolution)c.width=c.height=resolution;
+    const w=field.getBoundingClientRect().width;
+    threshold=Math.max(8,Math.min(16,w*.026));
+    const pixels=limit=>Math.max(16,Math.round(Math.min(1456,w*Math.min(devicePixelRatio||1,limit))/16)*16);
+    if(grass.width!==pixels(2) || grass.height!==grass.width || paintedMode!==mode){
+      grass.width=grass.height=pixels(2);
+      Grove.board(grass,!!mode);
+      paintedMode=mode;
     }
-    Grove.board($('grass'),!!mode);draw();
+    if(board.width!==pixels(pixelLimit)||board.height!==board.width)board.width=board.height=pixels(pixelLimit);
+    draw();
   }
-  new ResizeObserver(fit).observe($('field'));
+  new ResizeObserver(fit).observe(field);
   function stop(){
-    cancelAnimationFrame(frame);frame=last=0;pointer=null;
+    cancelAnimationFrame(frame);frame=last=0;pointer=null;gestures.clear();
+    arrows.forEach(b=>b.classList.remove('pressed'));
   }
   function loop(){
     if(!frame && isPlaying() && !document.hidden)frame=requestAnimationFrame(update);
@@ -90,6 +99,14 @@
     frame=0;
     if(!isPlaying()||document.hidden)return;
     const dt=last?Math.min(now-last,100):0;last=now;clock+=dt;
+    // Lower only the moving layer after sustained slow frames. A single
+    // delayed frame (e.g. rotation) must not reduce the detail of the field.
+    if(pixelLimit>1 && devicePixelRatio>1){
+      // Preserve detail on devices that deliberately limit rAF to 30 Hz.
+      const budget=pixelLimit===2?24:41;
+      slowFrames=dt>budget?slowFrames+1:Math.max(0,slowFrames-2);
+      if(slowFrames>=24){pixelLimit-=.5;slowFrames=0;fit()}
+    }
     if(ready){
       ready=Math.max(0,ready-dt);
       if(!ready)opening=false;
@@ -100,13 +117,16 @@
       elapsed-=interval;
       const gold=game.gold,high=Math.max(...best);
       const points=Snake.step(game);
+      directionUI();
       if(points){
+        previousEffect=effect;
         effect={id:game.body[0],points,t:clock};
         note(points===3?880:587);note(points===3?1175:784,.16,.065);
         best[mode]=Math.max(best[mode],game.score);
         const fresh=Grove.skins.find(s=>s.at>high && s.at<=best[mode]);
         if(fresh)toast('Відкрито колір «'+fresh.name+'»');
         hud();save();
+        if(!reduced)$('score').animate([{transform:'scale(1)'},{transform:'scale(1.35)',color:'#ffe150'},{transform:'scale(1)'}],{duration:235});
       }else if(gold && !game.gold)hud();
       if(game.end){
         elapsed=0;draw();save();stop();
@@ -116,8 +136,11 @@
         return;
       }
     }
-    const diff=game.dir*Math.PI/2-angle;
-    angle+=Math.atan2(Math.sin(diff),Math.cos(diff))*(reduced?1:1-Math.exp(-dt/34));
+    const dir=game.dir*Math.PI/2;
+    const turn=(game.turns[0]??game.dir)*Math.PI/2-dir;
+    const lean=Math.max(0,elapsed/Snake.period(game)-.57);
+    const diff=dir+Math.sin(turn)*lean*1.5-angle;
+    angle+=Math.atan2(Math.sin(diff),Math.cos(diff))*(reduced?1:1-Math.exp(-dt/43));
     draw();loop();
   }
   function start(dir,restore=false){
@@ -125,24 +148,29 @@
     if(!restore)game=Snake.create(!!mode,dir);
     opening=!restore && dir===undefined;
     ready=opening?880:0;
-    angle=game.dir*Math.PI/2;previous=best[mode];effect=null;elapsed=0;
-    stage(true);hud();fit();save();note(392);note(659,.15,.07);
+    angle=game.dir*Math.PI/2;previous=best[mode];effect=previousEffect=null;elapsed=0;
+    stage(true);hud();directionUI();fit();save();note(392);note(659,.15,.07);
     if(restore)show('pause');else loop();
   }
   function home(){
     stop();close();game=null;stage(false);homeUI();save();
   }
+  function directionUI(){
+    const next=game.turns[0]??game.dir;
+    if($('pad').dataset.heading!==String(next))$('pad').dataset.heading=next;
+  }
   function steer(dir){
     if(panel.open || game?.end)return;
     if(!game){start(dir);return}
     if(opening){
-      game=Snake.create(!!mode,dir);opening=false;
-      ready=0;angle=game.dir*Math.PI/2;return;
+      if(dir===2)return;
+      opening=false;ready=0;
     }
     const old=game.dir;
-    if(Snake.turn(game,dir)){
+    if(Snake.turn(game,dir,elapsed<Math.min(34,Snake.period(game)*.17))){
       if(old!==game.dir)elapsed=0;
       ready=0;
+      directionUI();
     }
   }
   function close(){
@@ -178,7 +206,7 @@
         }
         p.append(document.createTextNode(txt));
       };
-      row('arrow','Проведи пальцем у бік повороту або натисни стрілку. На ПК працюють і клавіші WASD.');
+      row('arrow','Проведи пальцем по екрану або ковзай між стрілками. На паузі можна сховати кнопки. На ПК працюють стрілки й WASD.');
       row('red','З’їж яблуко, щоб вирости й отримати 1 очко. Оминай власний хвіст.');
       row('gold','Кожне п’яте яблуко ненадовго стає золотим. Устигни з’їсти його за 3 очки!');
       row('walls','У класиці бережися стін. У режимі «Без стін» можна пройти крізь край поля.');
@@ -212,6 +240,19 @@
       }
       const next=Grove.skins.find((_,i)=>!unlocked(i));
       if(over && next)element('p','','Набери '+next.at+' за одну гру, щоб відкрити колір «'+next.name+'».');
+      if(!over){
+        const choice=element('div','controls','');
+        choice.setAttribute('role','group');choice.setAttribute('aria-label','Керування на телефоні');
+        for(const [i,text] of ['Стрілки','Лише свайпи'].entries()){
+          const opt=element('button','',text,choice);
+          opt.setAttribute('aria-pressed',swipes===!!i);
+          opt.onclick=()=>{
+            swipes=!!i;$('arena').classList.toggle('swipes',swipes);
+            for(const item of choice.children)item.setAttribute('aria-pressed',item===opt);
+            save();
+          };
+        }
+      }
       action(over?'Ще раз':'Продовжити',over?()=>start():resume,'primary');
       if(!over)action('Колір змійки',()=>show('skins'));
       action('До меню',over?home:()=>show('confirm'),over?'secondary':'link');
@@ -243,23 +284,55 @@
       if(!game)start();else if(isPlaying())show('pause');
     }
   });
-  document.querySelectorAll('[data-dir]').forEach(button=>{
-    button.onpointerdown=e=>{
-      if(e.button===0){e.preventDefault();steer(Number(button.dataset.dir))}
-    };
-    button.onclick=e=>{if(!e.detail)steer(Number(button.dataset.dir))};
+  const pad=$('pad');
+  const byDirection=arrows.slice().sort((a,b)=>a.dataset.dir-b.dataset.dir);
+  function press(id,dir){
+    const tracked=gestures.get(id);
+    if(tracked.dir===dir)return;
+    const old=tracked.dir;tracked.dir=dir;
+    if(old!==undefined && !Array.from(gestures.values()).some(t=>t.dir===old))byDirection[old].classList.remove('pressed');
+    if(dir!==undefined){byDirection[dir].classList.add('pressed');steer(dir)}
+  }
+  function slideKey(e){
+    const tracked=gestures.get(e.pointerId);
+    if(!tracked)return;
+    const box=tracked.box;
+    const u=(e.clientX-box.left)/box.width,v=(e.clientY-box.top)/box.height;
+    if(u<-.08 || u>1.08 || v<-.1 || v>1.1)return;
+    const dir=u<1/3?2:u>2/3?0:v<.5?3:1;
+    // Hysteresis prevents an accidental second press along a shared edge.
+    if(tracked.dir!==undefined && (Math.abs(u-1/3)<.025||Math.abs(u-2/3)<.025||
+       ((dir===1||dir===3) && Math.abs(v-.5)<.045)))return;
+    press(e.pointerId,dir);
+  }
+  pad.addEventListener('pointerdown',e=>{
+    if(e.button!==0 || !isPlaying())return;
+    e.preventDefault();e.stopPropagation();
+    gestures.set(e.pointerId,{box:pad.getBoundingClientRect()});
+    pad.setPointerCapture(e.pointerId);
+    const key=e.target.closest('[data-dir]');
+    if(key)press(e.pointerId,Number(key.dataset.dir));else slideKey(e);
   });
+  pad.addEventListener('pointermove',slideKey);
+  for(const type of ['pointerup','pointercancel','lostpointercapture']){
+    pad.addEventListener(type,e=>{
+      if(!gestures.has(e.pointerId))return;
+      press(e.pointerId,undefined);gestures.delete(e.pointerId);
+    });
+  }
+  // Keyboard / assistive activation produces a click without a pointer press.
+  for(const key of arrows)key.onclick=e=>{if(!e.detail)steer(Number(key.dataset.dir))};
   $('app').addEventListener('pointerdown',e=>{
     if(!isPlaying()||!e.isPrimary||e.button!==0||e.target.closest('button,a'))return;
-    const threshold=Math.max(12,Math.min(25,$('field').clientWidth*.04));
-    pointer={id:e.pointerId,x:e.clientX,y:e.clientY,threshold};
+    pointer={id:e.pointerId,x:e.clientX,y:e.clientY};
     $('app').setPointerCapture(e.pointerId);
   });
   function swipe(e){
     if(!pointer || e.pointerId!==pointer.id || !isPlaying())return;
     const u=e.clientX-pointer.x,v=e.clientY-pointer.y;
-    if(Math.max(Math.abs(u),Math.abs(v))<pointer.threshold)return;
-    steer(Math.abs(u)>Math.abs(v)?(u>0?0:2):(v>0?1:3));
+    const dir=Snake.swipeDirection(u,v,threshold);
+    if(dir<0)return;
+    steer(dir);
     pointer.x=e.clientX;pointer.y=e.clientY;
   }
   $('app').addEventListener('pointermove',swipe);

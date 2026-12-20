@@ -19,8 +19,8 @@
 <meta property="og:image:alt" content="Зелена змійка тягнеться до яблука на лісовій галявині.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://games.edvault.online/snake/cover.png">
-<link rel="stylesheet" href="style.css">
-<script defer src="engine.js"></script><script defer src="art.js"></script><script defer src="game.js"></script>
+<link rel="stylesheet" href="style.css?v=2">
+<script defer src="engine.js?v=2"></script><script defer src="art.js?v=2"></script><script defer src="game.js?v=2"></script>
 </head>
 <body>
 <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -69,6 +69,7 @@
   </div>
   <div id="field">
    <canvas id="grass" aria-hidden="true"></canvas>
+   <canvas id="trail" width="1" height="1" aria-hidden="true"></canvas>
    <canvas id="board" aria-label="Керуй змійкою стрілками, клавішами WASD або свайпами"></canvas>
   </div>
   <div id="pad" role="group" aria-label="Керування">
@@ -77,6 +78,7 @@
    <button data-dir="1" aria-label="Вниз"><svg><use href="#arrow"/></svg></button>
    <button data-dir="0" aria-label="Праворуч"><svg><use href="#arrow"/></svg></button>
   </div>
+  <div id="swipe-zone" aria-hidden="true"><svg><use href="#arrow"/></svg><span>Проведи пальцем</span><svg><use href="#arrow"/></svg></div>
   <div id="keys"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> або WASD <i></i> <kbd>Пробіл</kbd> Пауза</div>
  </section>
 </main>

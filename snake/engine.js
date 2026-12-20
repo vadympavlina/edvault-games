@@ -31,16 +31,25 @@ const Snake = (() => {
     if (cell !== s.body[s.body.length - 1] && s.body.includes(cell)) return 'self';
     return '';
   }
-  function turn(s, dir) {
+  function turn(s, dir, early=false) {
     if (s.end || !direction(dir)) return false;
     const last = s.turns.length ? s.turns[s.turns.length - 1] : s.dir;
     if ((dir - last) % 2 === 0 || s.turns.length >= 2) return false;
-    // A last-moment turn while stopped at a blocked square takes effect now.
-    if (!s.turns.length && danger(s)) {
+    // A turn near the centre of a square can start immediately. Don't spend
+    // both turns of a fast swipe on the same square.
+    const straight=next(s.body[0],(s.dir+2)%4,s.walls)===s.body[1];
+    if (!s.turns.length && (danger(s) || (early && straight))) {
       if (next(s.body[0],dir,s.walls) === s.body[1]) return false;
       s.dir = dir;
     } else s.turns.push(dir);
     return true;
+  }
+  function swipeDirection(u,v,threshold){
+    const a=Math.abs(u),b=Math.abs(v);
+    if(Math.max(a,b)<threshold)return -1;
+    // Wait for a clear axis when a thumb first touches down diagonally.
+    if(Math.abs(a-b)<threshold*.23 && Math.max(a,b)<threshold*1.8)return -1;
+    return a>b?(u>0?0:2):(v>0?1:3);
   }
   function spawn(body, random) {
     const used = new Set(body);
@@ -85,6 +94,6 @@ const Snake = (() => {
     if (next(body[0],dir,walls) === body[1]) return null;
     return {walls,body:body.slice(),dir,score,food,gold,turns:[],end:''};
   }
-  return {size,cells,initial,goldenSteps,dx,dy,x,y,next,create,eaten,period,target,danger,turn,step,snapshot,restore};
+  return {size,cells,initial,goldenSteps,dx,dy,x,y,next,create,eaten,period,target,danger,turn,swipeDirection,step,snapshot,restore};
 })();
 if (typeof module !== 'undefined') module.exports = Snake;

@@ -131,101 +131,290 @@ const Grove = (() => {
     }
     c.restore();
   }
-  function face(c,x,y,scale,skin,angle,blink=false,bite=0,tongue=0){
-    local(c,x,y,scale/50,angle);
+  // Keep the mascot upright. Its snout and pupils lead the turn.
+  function face(c,x,y,scale,skin,angle,expression='look'){
+    local(c,x,y,scale/75);
     const [deep,shade,main,light]=skins[skin].colors;
-    c.scale(1+.12*bite,1+.1*bite);
-    if(tongue){
-      local(c,25,0,tongue);
-      c.beginPath();c.moveTo(0,0);c.lineTo(18,0);c.lineTo(25,5);c.moveTo(18,0);c.lineTo(25,-5);
-      line(c,'#651b48',6);line(c,'#ff638d',3.8);c.restore();
-    }
-    oval(c,1,0,29,28,shades(c.createRadialGradient(2,-7,1,0,0,32),[light,main,main,shade]));
-    line(c,'#032a38',2.5);
-    oval(c,17,0,11,18,light,-.04);
-    oval(c,-16,0,5,7,shade);
-    for(const d of [-1,1]){
-      local(c,3,16*d,1);
-      oval(c,-9,6*d,4.7,2.55,'#ff9a70',.43*d);
-      if(blink){c.beginPath();c.moveTo(1,-6);c.quadraticCurveTo(6,0,1,6);line(c,'#05233d',3)}
-      else{
-        oval(c,0,0,11.6,10.7,'#fff');line(c,deep,1.3);
-        oval(c,3,-1*d,8.2,7.4,'#0b203e');
-        oval(c,1,-3.4,3.2,3.1,'white');oval(c,6,2,1.4,1.4,'#8ffbff');
+    const side=Math.cos(angle), tilt=Math.sin(angle);
+    const happy=expression==='happy', shut=expression==='blink', bite=expression==='bite';
+    const rim='#063545';
+    c.beginPath();c.moveTo(0,-34);
+    c.bezierCurveTo(26,-34,38,-13,38,8);
+    c.bezierCurveTo(38,41,-38,41,-38,8);
+    c.bezierCurveTo(-38,-13,-26,-34,0,-34);
+    const glow=c.createRadialGradient(-9,-19,2,0,-4,43);
+    shape(c,shades(glow,[light,main,main,shade,deep]),rim,5);
+    oval(c,-12,-25,8,3,'#ffffefa8',-.36);
+    oval(c,2,-26,5,3,shade);oval(c,10,-24,2.4,2,shade);
+    oval(c,side*4,16,29,14,vertical(c,7,32,main,light,'#fff7a4'));
+    for(const sign of [-1,1]){
+      const u=side*6+14*sign,v=-4+tilt*4;
+      const eye=1-sign*side*.09;
+      oval(c,side*3+26*sign,10+tilt*3,7.3,4.5,'#ff9866',sign*-.15);
+      if(happy || shut){
+        c.beginPath();c.moveTo(u-8,v+4);c.quadraticCurveTo(u,v-9,u+8,v+4);line(c,'#06253e',4);
+      }else{
+        oval(c,u,v,12*eye,14*eye,'#fffcf3',sign*.08);line(c,'#154134',2.3);
+        const px=u+side*3,py=v+tilt*3+1;
+        oval(c,px,py,9*eye,10*eye,vertical(c,py-9,py+10,'#090f31','#152348','#0a72a3'));
+        oval(c,px,py-1,7.8*eye,8.5*eye,'#07152d');
+        oval(c,px-2.8,py-4.8,3.5,3.6,'#fff');oval(c,px+4.5,py+3,1.5,1.6,'#b3f3ff');
       }
-      oval(c,17,-10*d,2.4,1.8,deep,.22*d);c.restore();
     }
-    c.restore();
+    local(c,side*10,tilt*3);
+    if(bite||happy){
+      const height=bite?10:6.5;
+      oval(c,0,19,11,height,'#611d39');line(c,'#521c29',1.7);
+      oval(c,1,19+height*.52,7,height*.4,'#fe6475');
+    }else{
+      c.beginPath();c.moveTo(-11,16);c.quadraticCurveTo(0,27,11,16);
+      line(c,'#28441b',2.7);
+    }
+    oval(c,0,10,12,5.5,vertical(c,6,16,light,main));
+    for(const d of [-1,1])oval(c,d*4.6,10,1.6,2.1,deep,-d*.45);
+    c.restore();c.restore();
   }
+  // Rasterize the detailed shading once per colour. Keep only the selected set.
+  function stamp(side,paint){
+    const tile=document.createElement('canvas');
+    tile.width=tile.height=side;
+    const c=tile.getContext('2d');
+    local(c,side/2,side/2,side/100);
+    paint(c);c.restore();
+    return tile;
+  }
+  let atlas;
+  function sprites(skin){
+    if(atlas?.skin===skin)return atlas;
+    const shade=skins[skin].colors[1];
+    const faces={};
+    for(const pose of ['look','bite','happy','blink']){
+      faces[pose]=[0,1,-1].map(dir=>stamp(128,c=>face(c,0,0,89,skin,dir*Math.PI/2,pose)));
+    }
+    const spot=stamp(48,c=>{
+      oval(c,-4,-8,36,26,shade,-.44);
+      oval(c,29,22,11,10,shade);
+    });
+    const fruit=[false,true].map(gold=>stamp(112,c=>apple(c,0,0,49,gold)));
+    const sparks=['#fffbd6','#ffcc2c','#ff5254','#a7ff5c'].map(color=>stamp(48,c=>star(c,0,0,49,color)));
+    const gulp=[false,true].map(gold=>stamp(96,c=>{
+      const g=c.createRadialGradient(0,0,1,0,0,49);
+      oval(c,0,0,49,49,shades(g,['#fff9a1',gold?'#ffcb0c':'#ff9560','#ffee3711']));
+    }));
+    atlas={skin,spot,faces,fruit,sparks,gulp};
+    return atlas;
+  }
+  const clamp=v=>Math.min(1,Math.max(0,v));
+  const smooth=v=>v*v*(3-2*v);
+  const wrap=v=>v-size*Math.floor(v/size);
   const delta=n=>Math.abs(n)>1?n-Math.sign(n)*size:n;
-  const half=d=>Math.min(.5,Math.max(-.5,d));
-  // A single curved path crosses the seams. Draw the adjoining copy at a portal.
-  function snake(c,s,k,skin,angle,time,bite,reduced){
-    const head=s.body[0],colors=skins[skin].colors;
-    const px=x(head)+.5+k*dx[s.dir],py=y(head)+.5+k*dy[s.dir];
-    const growing=target(s)===s.food;
-    const nodes=[[px,py]];
-    let a=x(head)+.5,b=y(head)+.5;
-    const spots=[];
-    for(let i=0;i<s.body.length-1;i++){
-      const prev=s.body[i],next=s.body[i+1];
-      const u=delta(x(next)-x(prev)),v=delta(y(next)-y(prev));
-      nodes.push([a,b]);
-      if(i>0){
-        const [lastX,lastY]=nodes[i];
-        spots.push([a+(lastX-a)*k,b+(lastY-b)*k]);
+  // Coordinates are measured from the head along the centreline. A short
+  // quadratic bend on both sides of a corner keeps the speed continuous.
+  const X=new Float32Array(Snake.cells+3),Y=new Float32Array(Snake.cells+3);
+  function spine(s){
+    const b=s.body;
+    X[2]=x(b[0])+.5;Y[2]=y(b[0])+.5;
+    X[1]=X[2]+dx[s.dir];Y[1]=Y[2]+dy[s.dir];
+    const ahead=s.turns[0]??s.dir;
+    X[0]=X[1]+dx[ahead];Y[0]=Y[1]+dy[ahead];
+    for(let i=1;i<b.length;i++){
+      X[i+2]=X[i+1]+delta(x(b[i])-x(b[i-1]));
+      Y[i+2]=Y[i+1]+delta(y(b[i])-y(b[i-1]));
+    }
+    const end=b.length+2;
+    X[end]=2*X[end-1]-X[end-2];Y[end]=2*Y[end-1]-Y[end-2];
+  }
+  function bend(axis,i,f){
+    return axis[i]+.5*((1-f)*(1-f)*(axis[i-1]-axis[i])+f*f*(axis[i+1]-axis[i]));
+  }
+  function blit(c,img,a,b,r){
+    c.drawImage(img,a-r,b-r,r*2,r*2);
+  }
+  // Each sample carries two edges of a continuous, tapered ribbon.
+  // Reuse the buffers. Straight runs only need endpoints.
+  const capacity=Snake.cells*4+2;
+  const edge=new Float32Array(capacity);
+  const sx=new Float32Array(capacity),sy=new Float32Array(capacity);
+  const rx=new Float32Array(capacity),ry=new Float32Array(capacity);
+  function ribbon(path,from,to,ox,oy,r,h,inset=0){
+    let a=sx[from]+ox+edge[from]*h*.52+rx[from]*r+ry[from]*inset;
+    let b=sy[from]+oy+edge[from]*h+ry[from]*r-rx[from]*inset;
+    path.moveTo(a,b);
+    for(let j=from+1;j<=to;j++){
+      const k=j===to?inset:0;
+      const u=sx[j]+ox+edge[j]*h*.52+rx[j]*r-ry[j]*k,v=sy[j]+oy+edge[j]*h+ry[j]*r+rx[j]*k;
+      path.quadraticCurveTo(a,b,(a+u)*.5,(b+v)*.5);
+      a=u;b=v;
+    }
+    path.lineTo(a,b);
+    // Keep the cut square: it meets an independently drawn section.
+    a=sx[to]+ox+edge[to]*h*.52-rx[to]*r-ry[to]*inset;
+    b=sy[to]+oy+edge[to]*h-ry[to]*r+rx[to]*inset;
+    path.lineTo(a,b);
+    for(let j=to-1;j>=from;j--){
+      const k=j===from?inset:0;
+      const u=sx[j]+ox+edge[j]*h*.52-rx[j]*r+ry[j]*k,v=sy[j]+oy+edge[j]*h-ry[j]*r-rx[j]*k;
+      path.quadraticCurveTo(a,b,(a+u)*.5,(b+v)*.5);
+      a=u;b=v;
+    }
+    path.lineTo(a,b);
+    path.closePath();
+  }
+  function tube(c,p,art,time,length,gulpAt,reduced,start,end){
+    let count=0;
+    const steps=Math.ceil((end-start)*(length>6?2:4));
+    for(let j=0;j<=steps;j++){
+      const d=start+(end-start)*j/steps,z=d-p+2.5,i=Math.floor(z),f=z-i;
+      const u=X[i+1]-X[i-1],v=Y[i+1]-Y[i-1];
+      const tip=clamp((length-d)/2.4);
+      const dist=Math.abs(gulpAt-d);
+      const swell=dist<1.45 ? .07*(1+Math.cos(dist*2.16))*clamp(6-d) : 0;
+      if(j>0 && j<steps && d>5 && tip===1 && dist>1.65 && (Math.abs(u)===2||Math.abs(v)===2)){
+        if(Math.abs(X[i+2]-X[i-2])===4 || Math.abs(Y[i+2]-Y[i-2])===4)continue;
+        if(j%2)continue;
       }
-      const r=i===s.body.length-2&&!growing?1-k:1;
-      a+=u*r;b+=v*r;
+      const tx=(X[i]-X[i-1])*(1-f)+(X[i+1]-X[i])*f;
+      const ty=(Y[i]-Y[i-1])*(1-f)+(Y[i+1]-Y[i])*f;
+      edge[count]=tip<1?Math.sin(tip*Math.PI*.5):1;
+      const radius=(.414+swell)*edge[count];
+      const normal=radius/Math.max(.7,Math.sqrt(tx*tx+ty*ty));
+      const wave=(reduced || (d>=5 && tip===1)) ? 0 : Math.sin(d*1.63-time*.006)*(.043*clamp(d)*clamp(5-d)+.125*(1-tip));
+      sx[count]=bend(X,i,f)-v*wave;sy[count]=bend(Y,i,f)+u*wave;
+      rx[count]=-ty*normal;ry[count]=tx*normal;
+      count++;
     }
-    nodes.push([a,b]);
-    const path=new Path2D();
-    function wrap(n){return n-size*Math.floor(n/size)}
-    // Copy individual short segments, so a long winding snake stays linear in length.
-    for(let i=1;i<nodes.length-1;i++){
-      const [u,v]=nodes[i],l=nodes[i-1],r=nodes[i+1];
-      const cx=wrap(u),cy=wrap(v);
-      const mx=half(l[0]-u),my=half(l[1]-v);
-      const nx=half(r[0]-u),ny=half(r[1]-v);
-      const ex=cx<1?size:cx>size-1?-size:0,ey=cy<1?size:cy>size-1?-size:0;
-      for(let j=0;j<1+!!ex;j++)for(let h=0;h<1+!!ey;h++){
-        const X=cx+ex*j,Y=cy+ey*h;
-        if(i===1){
-          path.moveTo(X+l[0]-u,Y+l[1]-v);path.lineTo(X+mx,Y+my);
-        }else path.moveTo(X+mx,Y+my);
-        path.quadraticCurveTo(X,Y,X+nx,Y+ny);
-        if(i===nodes.length-2)path.lineTo(X+r[0]-u,Y+r[1]-v);
+    const [deep,,main,light]=skins[art.skin].colors;
+    const shadow=new Path2D(), base=new Path2D(), shine=new Path2D();
+    function section(from,to,ox,oy){
+      ribbon(shadow,from,to,ox,oy,1.10,.039,.28);
+      ribbon(base,from,to,ox,oy,.94,-.014);
+      ribbon(shine,from,to,ox,oy,.47,-.139);
+    }
+    // Split only at actual crossings. Overlap two samples at either end so
+    // a turn at the edge remains continuous on the other side.
+    let from=0, ox=0, oy=0;
+    for(let j=0;j<count;j++){
+      const a=sx[j]+ox,b=sy[j]+oy;
+      if(a>=0 && a<size && b>=0 && b<size)continue;
+      if(j)section(from,Math.min(j+1,count-1),ox,oy);
+      from=Math.max(0,j-2);
+      ox-=size*Math.floor(a/size);oy-=size*Math.floor(b/size);
+    }
+    section(from,count-1,ox,oy);
+    c.fillStyle=deep;c.fill(shadow);
+    c.fillStyle=main;c.fill(base);
+    c.fillStyle=light;c.fill(shine);
+  }
+  // Place the joins on straight stretches so a bend is always drawn in full.
+  function join(start,step){
+    for(let d=start;Math.abs(d-start)<6;d+=step){
+      if(Math.abs(X[d+3]-X[d+1])===2||Math.abs(Y[d+3]-Y[d+1])===2)return d;
+    }
+    return -1;
+  }
+  function body(c,s,p,art,time,age,gold,reduced,trail){
+    const length=s.body.length-1+(target(s)===s.food?p:0);
+    const gulpAt=age/69;
+    // Between steps, only the head and taper change shape. Cache the stable
+    // middle on long runs. Spots and the travelling glow stay on the live layer.
+    const cache=trail && s.body.length>=32;
+    const from=cache?join(6,1):-1, to=cache?join(s.body.length-5,-1):-1;
+    if(from<0 || to<0){
+      if(trail && trail.width>1)trail.width=trail.height=1;
+      tube(c,p,art,time,length,gulpAt,reduced,0,length);
+    }else{
+      const width=c.canvas.width;
+      if(art.head!==s.body[0] || art.route!==s.body || trail.width!==width){
+        if(trail.width!==width)trail.width=trail.height=width;
+        const g=trail.getContext('2d'),unit=width/(size+1);
+        g.clearRect(0,0,width,width);local(g,unit/2,unit/2,unit);
+        g.beginPath();g.rect(0,0,size,size);g.clip();
+        tube(g,0,art,0,length,Infinity,true,from,to);
+        g.restore();
+        art.head=s.body[0];art.route=s.body;
       }
+      tube(c,p,art,time,length,gulpAt,reduced,0,from+p+.16);
+      tube(c,p,art,time,length,gulpAt,reduced,to+p-.16,length);
     }
-    for(const [offset,w,paint] of [[.09,.86,'#002b425e'],[0,.865,'#063843'],[0,.77,colors[1]],[-.055,.63,colors[2]],[-.107,.34,colors[3]]]){
-      c.save();c.translate(0,offset);c.strokeStyle=paint;c.lineWidth=w;c.stroke(path);c.restore();
+    for(let d=1.08;d<length-.6;d+=1.36){
+      const z=d-p+2.5,i=Math.floor(z),f=z-i;
+      const a=wrap(bend(X,i,f)),b=wrap(bend(Y,i,f));
+      const r=.242*Math.min(1,(length-d)/1.8);
+      blit(c,art.spot,a,b,r);
+      if(!s.walls && (a<r||a>size-r))blit(c,art.spot,a+(a<r?size:-size),b,r);
+      if(!s.walls && (b<r||b>size-r))blit(c,art.spot,a,b+(b<r?size:-size),r);
     }
-    for(const [u,v] of spots)oval(c,wrap(u),wrap(v),.12,.11,colors[1]);
-    const blink=!reduced&&time%3610<105;
-    const tongue=reduced?0:Math.max(0,Math.sin(time*.006)*2-1);
-    const draw=(i,j)=>face(c,px+i,py+j,1,skin,angle,blink,bite,tongue);
-    draw(0,0);
+    if(gulpAt<Math.min(length-.25,6)){
+      const z=gulpAt-p+2.5,i=Math.floor(z),f=z-i;
+      blit(c,art.gulp[gold?1:0],wrap(bend(X,i,f)),wrap(bend(Y,i,f)),.46*clamp((length-gulpAt)/2)*clamp(6-gulpAt));
+    }
+  }
+  function head(c,s,art,p,angle,time,age,approach,reduced){
+    const z=2.5-p,i=Math.floor(z),f=z-i;
+    const a=wrap(bend(X,i,f)),b=wrap(bend(Y,i,f));
+    const opening=approach>.12||age<50;
+    const pose=opening?'bite':age<185?'happy':!reduced && time%3450>3330?'blink':'look';
+    const bite=age<285?Math.sin(Math.PI*age/285):0;
+    const tongue=opening||reduced||age<380?0:Math.max(0,Math.sin(time*.007)*2.8-1.8);
+    const u=Math.cos(angle),v=Math.sin(angle),side=Math.abs(u)>.52;
+    const img=art.faces[pose][side?0:v>0?1:2];
+    function paint(x,y){
+      local(c,x,y,1,side?Math.sign(u)*(.29*v-.09):-.23*u);
+      c.scale((side && u<0?-1:1)*(1+.09*bite),1+.08*approach-.052*bite);
+      blit(c,img,0,0,.805);
+      if(tongue && side){
+        c.beginPath();c.moveTo(.21,.37);c.quadraticCurveTo(.41,.51,.49+.18*tongue,.32);
+        c.lineTo(.5+.35*tongue,.39);c.moveTo(.49+.18*tongue,.32);c.lineTo(.5+.32*tongue,.21);
+        line(c,'#922647',.091);line(c,'#ff7292',.056);
+      }
+      c.restore();
+    }
+    paint(a,b);
     if(!s.walls){
-      if(px<1)draw(size,0);if(px>size-1)draw(-size,0);
-      if(py<1)draw(0,size);if(py>size-1)draw(0,-size);
+      if(a<1)paint(a+size,b);else if(a>size-1)paint(a-size,b);
+      if(b<1)paint(a,b+size);else if(b>size-1)paint(a,b-size);
     }
+  }
+  function burst(c,art,e,t){
+    const a=x(e.id)+.5,b=y(e.id)+.5,gold=e.points===3;
+    const u=t/610,spread=1-(1-u)**3;
+    if(u<.6){
+      c.globalAlpha=.7*(1-u/.6);
+      c.beginPath();c.arc(a,b,.34+spread*(gold?1.72:1.05),0,tau);
+      line(c,gold?'#fff275':'#eaffae',.085);
+    }
+    c.globalAlpha=1-u*u;
+    const count=gold?16:10;
+    for(let i=0;i<count;i++){
+      const phi=i*tau/count+.22,r=.47+spread*(i%2?.91:1.49)*(gold?1.3:1);
+      blit(c,art.sparks[gold?i%2:i%4],a+Math.cos(phi)*r,b+Math.sin(phi)*r+u*u*.59,(i%2?.16:.25)*(1-u)+.025);
+    }
+    c.font='900 .77px Rubik, sans-serif';c.textAlign='center';c.lineWidth=.135;c.strokeStyle='#07383f';
+    c.fillStyle=gold?'#ffef5e':'#fffee7';
+    const left=Math.min(size-.75,Math.max(.75,a));
+    const top=b<2?b+1.06+u:b-.72-u;
+    c.strokeText('+'+e.points,left,top);c.fillText('+'+e.points,left,top);c.globalAlpha=1;
   }
   function render(canvas,s,opt){
-    const {skin,progress,angle,time,ready,effect,reduced}=opt;
-    const c=canvas.getContext('2d'),w=canvas.width,unit=w/(size+1);
+    const {skin,time,ready,reduced}=opt;
+    const art=sprites(skin),c=canvas.getContext('2d'),w=canvas.width,unit=w/(size+1);
+    const blocked=danger(s);
+    const p=blocked?0:opt.progress;
+    const effect=opt.effect,age=effect&&!reduced?time-effect.t:Infinity;
+    const approach=!reduced && s.food>=0 && target(s)===s.food?smooth(clamp((p-.09)/.88)):0;
     c.clearRect(0,0,w,w);local(c,unit/2,unit/2,unit);
     c.beginPath();c.rect(0,0,size,size);c.clip();
     if(s.food>=0){
       const a=x(s.food)+.5,b=y(s.food)+.5;
       const pulse=reduced?0:Math.sin(time*.005);
-      const scale=.535+.028*pulse;
-      oval(c,a,b+.22,.42,.25,'#053f4a7a');
+      const scale=(.585+.023*pulse)*(1-.93*approach)*(.63+.37*clamp(age/158));
+      oval(c,a,b+.22,scale*.83,.23*scale,'#053f4a84');
       if(s.gold){
-        oval(c,a,b,.77,.77,'#ffe43344');
-        c.beginPath();c.arc(a,b,.59,-Math.PI/2,-Math.PI/2+tau*s.gold/goldenSteps);line(c,'#ffe962',.08);
-        star(c,a+.4,b-.4,.22+pulse*.04);
+        oval(c,a,b,.74,.74,'#ffe43338');
+        c.beginPath();c.arc(a,b,.616,-Math.PI/2,-Math.PI/2+tau*(s.gold-p)/goldenSteps);line(c,'#fff072',.074);
+        blit(c,art.sparks[0],a+.39,b-.43,.22+pulse*.04);
       }
-      apple(c,a,b,scale,!!s.gold);
+      if(!approach || s.dir===3)blit(c,art.fruit[s.gold?1:0],a,b,scale);
     }
     if(ready && !Snake.eaten(s) && s.food===s.body[0]+4*(dy[s.dir]*size+dx[s.dir])){
       local(c,x(s.body[0])+.5,y(s.body[0])+.5,1,s.dir*Math.PI/2);
@@ -235,24 +424,22 @@ const Grove = (() => {
       }
       c.restore();
     }
-    const blocked=danger(s);
-    if(blocked||s.end==='self'){
-      oval(c,x(s.body[0])+.5,y(s.body[0])+.5,.85,.85,'#ff784775');
+    if(blocked)oval(c,x(s.body[0])+.5,y(s.body[0])+.5,.86,.86,'#ff784785');
+    spine(s);
+    body(c,s,p,art,time,age,effect?.points===3,reduced,opt.trail);
+    head(c,s,art,p,opt.angle,time,age,approach,reduced);
+    if(approach>0 && approach<1 && s.dir!==3){
+      // Let the last piece of fruit disappear between the lips.
+      const reach=Math.max(1,p+.93)-.66*approach*approach;
+      const tx=x(s.body[0])+.5+reach*dx[s.dir];
+      const ty=y(s.body[0])+.5+reach*dy[s.dir]+.4*Math.sin(approach*Math.PI*.63)*Math.abs(dx[s.dir]);
+      blit(c,art.fruit[s.gold?1:0],wrap(tx),wrap(ty),.585*(1-approach)**1.35);
     }
-    const t=effect?(time-effect.t)/570:1;
-    const bite=reduced?0:Math.max(0,1-t*2.6);
-    snake(c,s,blocked?0:progress,skin,angle,time,bite,reduced);
-    if(t<1&&!reduced){
-      const a=x(effect.id)+.5,b=y(effect.id)+.5;
-      c.globalAlpha=1-t*t;
-      for(let i=0;i<10;i++){
-        const phi=i*tau/10,r=.43+Math.sqrt(t)*(i%2?.88:1.4);
-        star(c,a+Math.cos(phi)*r,b+Math.sin(phi)*r+t*t*.55,.17*(1-t)+.03,i%2?'#ffef53':'#fffddb');
-      }
-      c.textAlign='center';c.font='900 .69px Rubik, sans-serif';c.fillStyle='#fffadc';c.strokeStyle='#093441';c.lineWidth=.12;
-      const pos=Math.max(.68,b-.6-t*1.15);
-      c.strokeText('+'+effect.points,a,pos);c.fillText('+'+effect.points,a,pos);
+    if(!reduced && opt.previousEffect){
+      const earlier=time-opt.previousEffect.t;
+      if(earlier<610)burst(c,art,opt.previousEffect,earlier);
     }
+    if(age<610)burst(c,art,effect,age);
     c.restore();
   }
   return {skins,apple,star,face,logo,board,render};

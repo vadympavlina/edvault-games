@@ -46,6 +46,42 @@ for(const engine of [chromium,webkit]){
     await click('.hero [data-heart]');await click('.hero [data-play]');
     await p.waitForURL('**/snake/');await p.waitForSelector('#start');
     await p.evaluate(()=>document.fonts.ready);
+    // Check both layers together. Sample every quarter cell across long runs
+    // and horizontal/vertical portals, including the joins near head and tail.
+    const gaps=await p.evaluate(()=>{
+      const board=document.createElement('canvas'),trail=document.createElement('canvas');
+      const composite=document.createElement('canvas');
+      board.width=board.height=composite.width=composite.height=512;
+      const c=composite.getContext('2d',{willReadFrequently:true});
+      const n=Snake.size, route=Array.from({length:n*n},(_,i)=>{
+        const row=Math.floor(i/n),col=row%2?n-1-i%n:i%n;
+        return (row+8)%n*n+(col+6)%n;
+      });
+      const faults=[];
+      for(const len of [5,31,32,86,190,8]){
+        const s=Snake.create();
+        s.body=route.slice(201-len,201).reverse();s.food=route[212];
+        s.dir=Snake.dx.findIndex((_,d)=>Snake.next(s.body[0],d,false)===route[201]);
+        for(const progress of [0,.45,.94]){
+          Grove.render(board,s,{trail,skin:0,time:1214,angle:s.dir*Math.PI/2,progress});
+          c.clearRect(0,0,512,512);
+          c.drawImage(trail,0,0);c.drawImage(board,0,0);
+          const data=c.getImageData(0,0,512,512).data;
+          for(let i=0;i<len-3;i++){
+            const a=s.body[i],b=s.body[i+1];
+            const d=Snake.dx.findIndex((_,k)=>Snake.next(a,k,false)===b);
+            for(let t=0;t<1;t+=.25){
+              const px=Math.floor(((Snake.x(a)+.5+Snake.dx[d]*t+n)%n+.5)*32);
+              const py=Math.floor(((Snake.y(a)+.5+Snake.dy[d]*t+n)%n+.5)*32);
+              if(!data[(py*512+px)*4+3])faults.push([len,progress,i,t]);
+            }
+          }
+        }
+        if(len<32 && trail.width>1)faults.push(['stale trail',len]);
+      }
+      return faults.slice(0,8);
+    });
+    assert.deepEqual(gaps,[]);
     assert.ok(await p.evaluate(id=>['heart','recent'].every(k=>JSON.parse(localStorage['edvault-games-'+k]).includes(+id)),id));
     await shot('intro');
     await click('#sound');assert.equal((await state()).sound,false);
@@ -104,6 +140,31 @@ for(const engine of [chromium,webkit]){
     await click('.choices button:nth-child(2)');
     assert.equal((await state()).skin,1);
     await click('footer .primary');await click('footer .primary');await shot('skin');
+    if(mobile){
+      await click('#pause');await click('footer .link');await click('footer .secondary');
+      await click('#start');
+      const press=async d=>{
+        const r=await p.locator('[data-dir="'+d+'"]').boundingBox();
+        await p.mouse.move(r.x+r.width/2,r.y+r.height/2);
+      };
+      await press(3);await p.mouse.down();await press(2);await p.mouse.up();
+      await p.waitForTimeout(320);await click('#pause');
+      const run=(await state()).run;
+      assert.equal(run.dir,2);assert.equal(run.food,Snake.create().food);
+      await click('.controls button:last-child');
+      assert.ok((await state()).swipes);
+      await p.reload();await p.waitForSelector('dialog[open]');
+      assert.equal(await p.getAttribute('.controls button:last-child','aria-pressed'),'true');
+      await click('footer .primary');
+      assert.ok(await p.isHidden('#pad'));assert.ok(await p.isVisible('#swipe-zone'));
+      const rect=await p.locator('#swipe-zone').boundingBox();
+      await p.mouse.move(rect.x+75,rect.y+35);await p.mouse.down();
+      await p.mouse.move(rect.x+76,rect.y+22);await p.mouse.up();
+      await p.waitForTimeout(300);await click('#pause');
+      assert.equal((await state()).run.dir,3);
+      await click('.controls button:first-child');
+      assert.ok(!(await state()).swipes);
+    }
     assert.deepEqual(errors,[]);
     console.log(engine.name(),'catalog, layouts, directions, controls, pause/restore, game over, golden apple and skin OK');
   }finally{await b.close()}

@@ -79,7 +79,8 @@ h1{position:absolute;inset:0 3% auto;z-index:1}
 #field{position:relative;width:var(--size);aspect-ratio:1}
 #grass{filter:drop-shadow(0 12px 9px #03254188)}
 #field canvas{position:absolute;inset:0;width:100%;height:100%}
-#pad{display:none}
+#pad,#swipe-zone,.controls{display:none}
+#app[data-screen=play]{overscroll-behavior:none;-webkit-touch-callout:none}
 #keys{border-radius:35px;display:flex;align-items:center;gap:5px;font-size:14px;padding:7px 16px;min-height:42px;border-width:1px;font-weight:570}
 #keys i{width:1px;height:20px;background:#fff6;margin:0 10px}
 kbd{font:650 14px Rubik,sans-serif;display:inline-flex;align-items:center;justify-content:center;min-width:25px;height:24px;padding:0 6px;color:var(--cream);background:#396183;border:1px solid #acdfff77;border-radius:6px;box-shadow:0 2px 0 #001434}
@@ -110,13 +111,27 @@ footer a,.link{color:#145975;margin-top:4px;text-decoration:underline;text-under
  #lobby{margin-top:var(--head);--scene:min(calc((var(--height) - var(--head) - 220px)*1.24),96vw,690px)}
  #arena{--size:min(98vw,calc(var(--height) - var(--head) - 242px));margin-top:var(--head);gap:14px}
  #keys{display:none}
- #pad{display:grid;grid-template:repeat(2,1fr)/repeat(3,1fr);gap:8px}
- #pad button{width:clamp(62px,17vw,86px);height:clamp(52px,7vh,73px);border-radius:20px;touch-action:none}
+ #pad{display:grid;grid-template:repeat(2,1fr)/repeat(3,1fr);gap:9px;touch-action:none}
+ #pad button{width:clamp(76px,22vw,98px);height:clamp(52px,7.3dvh,73px);border-radius:20px;touch-action:none;
+   border-color:#69c4e5;background:linear-gradient(#286586,#0d3557 60%,#082c4d);
+   box-shadow:0 4px 0 #031932,inset 0 3px #b6fbff42,inset 0 -4px #0a203a6e}
+ #pad button:is([data-dir="0"],[data-dir="2"]){height:auto;min-height:0;grid-row:1/3;border-radius:26px}
+ #pad[data-heading="0"] [data-dir="0"],#pad[data-heading="1"] [data-dir="1"],
+ #pad[data-heading="2"] [data-dir="2"],#pad[data-heading="3"] [data-dir="3"]{
+   color:#e2ff8c;border-color:#d8ff81;background:linear-gradient(#25857e,#0a4c54)}
+ #pad button.pressed{transform:translateY(3px);transition:none;color:#083543;border-color:#f5ffc0;background:linear-gradient(#dcff7a,#76dd34)}
+ .swipes #pad{display:none}
+ .swipes #swipe-zone{display:flex;align-items:center;justify-content:space-around;width:min(79vw,345px);padding:0 10px;min-height:74px;
+   background:#052648bc;border:2px dashed #a7eeff92;border-radius:25px;color:#f2ffda}
+ #swipe-zone svg:first-child{transform:rotate(180deg)}
+ .controls{display:flex;gap:5px;border-radius:24px;padding:4px;background:#e7d6a8;margin:8px auto}
+ .controls button{flex:1;min-height:43px;border-radius:22px;font-size:14px}
+ .controls [aria-pressed=true]{background:#104262;color:white;box-shadow:0 2px 4px #08294b35}
  #pad svg{width:32px;height:32px}
- [data-dir="2"]{grid-area:2/1}
+ [data-dir="2"]{grid-column:1}
  [data-dir="3"]{grid-area:1/2}
  [data-dir="1"]{grid-area:2/2}
- [data-dir="0"]{grid-area:2/3}
+ [data-dir="0"]{grid-column:3}
  [data-dir="2"] svg{transform:rotate(180deg)}
  [data-dir="3"] svg{transform:rotate(-90deg)}
  [data-dir="1"] svg{transform:rotate(90deg)}
@@ -153,11 +168,21 @@ footer a,.link{color:#145975;margin-top:4px;text-decoration:underline;text-under
  #pips{gap:3px}
  #keys{display:none}
  #pad{position:absolute;right:max(2vw,env(safe-area-inset-right));top:40%;gap:5px}
+ #arena.swipes #swipe-zone{position:absolute;right:max(2vw,env(safe-area-inset-right));top:38%;width:18vw;font-size:13px;text-align:center;padding:4px}
+ #swipe-zone svg{display:none}
  #pad button{width:clamp(40px,6vw,61px);height:46px;border-radius:14px}
  #pad svg{width:24px}
  .points{justify-content:center;font-size:22px;min-width:0}
  #hud canvas{width:30px;height:30px}
  #toast{white-space:normal;padding:8px 4px;text-align:center;font-size:13px;border-radius:17px;width:100%;overflow-wrap:anywhere}
+}
+@media(orientation:landscape) and (max-height:500px){
+ dialog{padding-block:14px}
+ h2{margin-bottom:9px}
+ footer{margin-top:9px;gap:8px}
+ .primary,.secondary{min-height:44px;font-size:18px}
+ .stats{padding:4px 0}
+ .controls{margin:5px 0}
 }
 @media(orientation:landscape) and (max-height:650px) and (max-aspect-ratio:2/1){
  #arena{--size:min(53vw,calc(var(--height) - 24px))}

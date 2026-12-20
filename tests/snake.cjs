@@ -3,6 +3,16 @@ const assert = require('node:assert/strict');
 const S = require('../snake/engine.js');
 const {create,turn,step,next,target,restore,snapshot,period,size,cells} = S;
 const run = (s,n) => { for(let i=0;i<n;i++)step(s,()=>0); };
+{
+  const s=create(), {food}=s, body=s.body.slice();
+  assert.equal(turn(s,2,true),false);
+  assert.ok(turn(s,3,true));assert.equal(s.dir,3);
+  assert.ok(turn(s,2,true));assert.deepEqual(s.turns,[2]);
+  assert.deepEqual(s.body,body);assert.equal(s.food,food);
+  step(s);assert.equal(s.body[0],body[0]-size);assert.equal(s.dir,2);
+  const swipe=(u,v)=>S.swipeDirection(u,v,10);
+  assert.deepEqual([swipe(6,8),swipe(11,10),swipe(15,-2),swipe(4,11),swipe(-12,-1),swipe(1,-12)],[-1,-1,0,1,2,3]);
+}
 for(const walls of [true,false]) for (let dir=0;dir<4;dir++){
   const s=create(walls,dir);
   assert.deepEqual(restore(snapshot(s)),s);
