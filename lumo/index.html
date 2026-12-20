@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Лумо · Edvault Games</title>
+<meta name="theme-color" content="#134e4c">
+<meta name="description" content="Веди лисеня Лумо через Сонячну долину й Хмарні острови. 24 рівні, подвійні стрибки, магія дня й ночі та дві чарівні сови.">
+<link rel="canonical" href="https://games.edvault.online/lumo/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="uk_UA">
+<meta property="og:site_name" content="Edvault Games">
+<meta property="og:url" content="https://games.edvault.online/lumo/">
+<meta property="og:title" content="Лумо · Пригода у двох світах">
+<meta property="og:description" content="Збери 72 зірки, осідлай вітер і звільни вартових від чар. Мальована 2D-пригода на 24 рівні.">
+<meta property="og:image" content="https://games.edvault.online/lumo/cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Руде лисеня Лумо з бірюзовим шарфом летить над долиною до золотої зірки.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://games.edvault.online/lumo/cover.png">
+<link rel="icon" href="lumo.svg">
+<link rel="preload" href="atlas.webp" as="image">
+<link rel="stylesheet" href="style.css">
+<link rel="preload" href="hills.webp" as="image">
+<script defer src="levels.js"></script>
+<script defer src="sim.js"></script>
+<script defer src="paint.js"></script>
+<script defer src="garden.js"></script>
+<script defer src="view.js"></script>
+<script defer src="game.js"></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <defs>
+  <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff995"/><stop offset=".52" stop-color="#ffdf2b"/><stop offset="1" stop-color="#ff9414"/></linearGradient>
+  <linearGradient id="aqua" x2=".25" y2="1"><stop stop-color="#ccffff"/><stop offset=".42" stop-color="#2dffff"/><stop offset="1" stop-color="#1c84fe"/></linearGradient>
+ </defs>
+ <symbol id="i-star" viewBox="0 0 32 32"><path d="M16 2l4.3 9 10 1.3-7.2 7 .9 10-8-4.6-8.7 4.6 1.6-10-7.2-7L12 11Z" fill="url(#gold)" stroke="#ba5715" stroke-width="2"/><path d="m15 8-2.4 5-6 .6" fill="none" stroke="#fffcc1"/></symbol>
+ <symbol id="i-gem" viewBox="0 0 32 32"><path d="M1 12 8 3h16l7 9-15 18Z" fill="url(#aqua)" stroke="#0a4d99" stroke-width="2"/><path d="M2 12h28M8 4l3 8 5 16 5-16 3-8M11 12l5-8 5 8" fill="none" stroke="#e4ffff" stroke-width="1.6"/></symbol>
+ <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+ <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4q0-2 2-1l13 8q1 1 0 2L8 21q-2 1-2-1Z" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="i-map" viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17"/></symbol>
+ <symbol id="i-double" viewBox="0 0 24 24"><path d="m4 18 8-8 8 8M4 11l8-8 8 8M12 11v11"/></symbol>
+ <symbol id="i-help" viewBox="0 0 24 24"><path d="M7 8c0-7 10-7 10 0 0 4-5 3-5 8M12 20v.1"/></symbol>
+ <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="5"/></symbol>
+ <symbol id="i-left" viewBox="0 0 24 24"><path d="M19 12H4m8-8-8 8 8 8"/></symbol>
+ <symbol id="i-jump" viewBox="0 0 24 24"><path d="M3 12l9-9 9 9M12 4v17"/></symbol>
+ <symbol id="i-sound" viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2Z" fill="currentColor"/><path d="M16 9q3 3 0 6M19 5q7 7 0 14"/></symbol>
+ <symbol id="i-muted" viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2Z" fill="currentColor"/><path d="m16 9 6 6m0-6-6 6"/></symbol>
+ <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 16A9 9 0 0 1 9 4a9 9 0 1 0 11 12Z" fill="currentColor"/><path d="M17 4v5m-2.5-2.5h5"/></symbol>
+ <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
+ <symbol id="i-style" viewBox="0 0 24 24"><path d="m3 5 5-2q4 6 8 0l5 2 2 6-4 2-1-3v11H6V10l-1 3-4-2Z"/></symbol>
+ <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+ <symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 17 2 6l6 5 4-8 4 8 6-5-2 11Zm1 4h14" fill="#ffc733"/></symbol>
+</svg>
+<section id="map" aria-label="Карта Сонячної долини">
+ <h1><canvas id="logo" width="900" height="510">Лумо · Сонячна долина</canvas></h1>
+ <div id="land">
+   <svg id="road" aria-hidden="true"></svg>
+   <nav id="points" aria-label="Вибір рівня"></nav>
+ </div>
+ <div class="inventory">
+  <span class="counter"><i data-icon="star"></i><b id="starTotal"></b><small>/ 72</small></span>
+  <span class="counter"><i data-icon="gem"></i><b id="bank"></b></span>
+  <button class="round" id="worlds" aria-label="Світи" title="Світи"><i data-icon="map"></i><span>Світи</span></button>
+  <button class="round" id="sound" aria-label="Звук" title="Звук"></button>
+  <button class="round" id="help" aria-label="Як грати" title="Як грати"><i data-icon="help"></i></button>
+ </div>
+ <canvas id="portrait" width="840" height="684" class="hero" role="img" aria-label="Лумо"></canvas>
+ <div id="dock">
+   <div class="destination"><span id="number"></span><b id="location"></b></div>
+   <button class="primary" id="play"><i data-icon="play"></i><span>Грати</span></button>
+ </div>
+ <button class="round" id="closet" title="Образи й друзі" aria-label="Образи й друзі"><i data-icon="style"></i><span>Образи</span></button>
+</section>
+<section id="stage" hidden aria-label="Пригода Лумо">
+ <div id="sky"></div><div id="dusk"></div>
+ <canvas id="fx" aria-hidden="true"></canvas>
+ <div class="gameHud">
+   <button class="round" id="pause" title="Пауза (Esc)" aria-label="Пауза"><i data-icon="pause"></i></button>
+   <span id="collected" class="counter"></span>
+   <span class="counter"><i data-icon="gem"></i><b id="gems"></b></span>
+   <span id="progress"><span id="chapter"></span><span id="distance"></span></span>
+ </div>
+ <div id="tip" role="status"></div>
+ <div class="pad" id="walk">
+  <button class="round" id="left" aria-label="Ліворуч"><i data-icon="left"></i></button>
+  <button class="round" id="right" aria-label="Праворуч"><i data-icon="left"></i></button>
+ </div>
+ <div class="pad" id="skill">
+  <button class="round" id="phase" title="Перемкнути день і ніч (E)"></button>
+  <button class="round" id="jump" aria-label="Стрибок"><i data-icon="jump"></i></button>
+ </div>
+ <div id="keys">A D · Рух &nbsp; Пробіл · Стрибок</div>
+</section>
+<dialog aria-labelledby="heading">
+ <button class="round" id="dismiss" aria-label="Закрити"><i data-icon="close"></i></button>
+ <h2 id="heading"></h2>
+ <div id="content"></div>
+ <footer id="actions"></footer>
+</dialog>
+<script>for(const el of document.querySelectorAll('i[data-icon]'))el.outerHTML='<svg class="ic" aria-hidden="true"><use href="#i-'+el.dataset.icon+'"/></svg>'</script>
+</body>
+</html>
