@@ -69,6 +69,10 @@ const games = [{
  title:'Хмарочос',cat:'arcade',url:'skyscraper/',cover:'skyscraper/card.webp?v=2',banner:'skyscraper/banner.webp?v=2',
  badge:'Аркада',keywords:'будувати вежа кран будівництво місто будинки поверхи висота один дотик космос хмарочос skyscraper tower',
  desc:'Скидай поверхи одним дотиком. Влучай у центр, відкривай нові стилі та збудуй вежу від набережної до зірок!'
+},{
+ title:'Змійка',cat:'arcade',url:'snake/',cover:'snake/card.webp',banner:'snake/banner.webp',
+ badge:'Аркада',keywords:'snake змія яблука фрукти класика без стін ліс аркада реакція свайпи',
+ desc:'Збирай яблука, оминай свій хвіст і відкривай нові кольори. Спробуй класику або проходь крізь краї галявини!'
 }];
 // Порядок у games визначає збережені ідентифікатори в обраному й історії.
 const featured = games.filter(g=>g.banner&&g.url).reverse();
