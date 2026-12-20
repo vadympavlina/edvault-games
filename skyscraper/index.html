@@ -14,18 +14,18 @@
 <meta property="og:url" content="https://games.edvault.online/skyscraper/">
 <meta property="og:title" content="Хмарочос · Edvault Games">
 <meta property="og:description" content="Складай кольорові поверхи, будуй від набережної до зірок і встанови власний рекорд.">
-<meta property="og:image" content="https://games.edvault.online/skyscraper/cover.png">
+<meta property="og:image" content="https://games.edvault.online/skyscraper/cover.png?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Кран піднімає барвистий поверх над містом на березі затоки. Хмарочос.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://games.edvault.online/skyscraper/cover.png">
+<meta name="twitter:image" content="https://games.edvault.online/skyscraper/cover.png?v=2">
 <link rel="preload" href="harbor.webp" as="image">
-<link rel="stylesheet" href="style.css">
-<script defer src="engine.js"></script>
-<script defer src="art.js"></script>
-<script defer src="view.js"></script>
-<script defer src="game.js"></script>
+<link rel="stylesheet" href="style.css?v=2">
+<script defer src="engine.js?v=2"></script>
+<script defer src="art.js?v=2"></script>
+<script defer src="view.js?v=2"></script>
+<script defer src="game.js?v=2"></script>
 </head>
 <body>
 <svg id="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -37,6 +37,8 @@
  <symbol id="info" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 9 4q-3 1-3 4m0 4v.2"/></symbol>
  <symbol id="roller" viewBox="0 0 24 24"><rect x="2" y="3" width="16" height="7" rx="2" fill="#ffbd37"/><path d="M18 6h3v6l-10 3v5"/><path d="M11 17v4" stroke-width="5"/></symbol>
  <symbol id="down" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7M12 3v13M5 21h14"/></symbol>
+ <symbol id="expand" viewBox="0 0 24 24"><path d="M14 12h7l-4-4m4 4-4 4M10 12H3l4-4m-4 4 4 4M3 20h18"/></symbol>
+ <symbol id="spark" viewBox="0 0 24 24"><path d="m12 2 3.2 6.4 7.1 1-5.2 5 1.3 7-6.4-3.3-6.4 3.3 1.3-7-5.2-5 7.1-1Z"/></symbol>
  <symbol id="shield-icon" viewBox="0 0 24 24"><path fill="#27ddb1" d="m12 2 9 4v6q0 6-9 10-9-4-9-10V6Z"/><path d="m8 11 3 3 5-5"/></symbol>
  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
  <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M8 9V7a4 4 0 0 1 8 0v2"/></symbol>
@@ -62,11 +64,20 @@
  </header>
  <div id="score" hidden>
   <b id="height">0</b><small id="label">Поверхів</small>
-  <div id="meter" aria-label="Серія точних влучань"><i></i><i></i><i></i></div>
   <svg id="shield" aria-label="Захист від промаху" hidden><use href="#shield-icon"/></svg>
  </div>
+ <div id="combo" class="status" hidden>
+  <div id="chain">Серія</div>
+  <div id="meter" aria-label="Серія точних влучань">
+   <svg><use href="#spark"/></svg><svg><use href="#spark"/></svg><svg><use href="#spark"/></svg>
+  </div>
+  <svg id="bonus"><use href="#shield-icon"/></svg>
+ </div>
  <div id="feedback" role="status"></div>
- <div id="zone" hidden></div>
+ <div id="journey" class="status" hidden>
+  <div id="zone"></div>
+  <div id="track"><span></span></div>
+ </div>
 </main>
 <dialog aria-labelledby="heading">
  <button id="dismiss" aria-label="Закрити"><svg><use href="#close"/></svg></button>

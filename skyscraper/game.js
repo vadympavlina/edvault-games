@@ -44,14 +44,24 @@
   function plural(n){return n%10===1&&n%100!==11?'поверх':n%10>=2&&n%10<=4&&!(n%100>=12&&n%100<=14)?'поверхи':'поверхів'}
   function update(){
     for(const id of ['intro','home','design','help'])$(id).hidden=playing;
-    for(const id of ['score','pause','zone'])$(id).hidden=!playing;
+    for(const id of ['score','pause','combo','journey'])$(id).hidden=!playing;
     $('sound').setAttribute('aria-pressed',sound);
     $('sound').querySelector('use').setAttribute('href',sound?'#on':'#off');
     $('height').textContent=game.n;
     $('label').textContent=plural(game.n);
     $('best').textContent=best;
     $('shield').toggleAttribute('hidden',!game.shield);
-    $('zone').textContent=zone(game.n)[1];
+    const stage=zone(game.n);
+    const next=Hoist.zones.find(([h])=>h>game.n);
+    $('zone').textContent=stage[1];
+    $('track').style.setProperty('--built',(next?(game.n-stage[0])*20:100)+'%');
+    $('journey').setAttribute('aria-label',next?stage[1]+'. Далі '+next[1]+' на '+next[0]+'-му поверсі':stage[1]);
+    $('chain').textContent='Серія ×'+game.streak;
+    const full=Hoist.top(game).w===Hoist.WIDTH;
+    $('bonus').querySelector('use').setAttribute('href',full?'#shield-icon':'#expand');
+    $('bonus').setAttribute('aria-label',full?'Захист':'Розширення даху');
+    $('bonus').classList.toggle('ready',game.shield&&full);
+    $('combo').classList.toggle('near',game.streak%3===2);
     const chain=game.streak?((game.streak-1)%3)+1:0;
     [...$('meter').children].forEach((el,i)=>el.classList.toggle('lit',i<chain));
     $('meter').setAttribute('aria-label','Влучань поспіль · '+game.streak);
@@ -62,13 +72,15 @@
   }
   function react(e){
     if(e.type==='land'){
-      Panorama.landing(e);
+      Panorama.landing(e,game.n,style);
       const n=game.n,unlocked=styles.find(([,at])=>at===n&&best<n);
       if(e.perfect){
         const tone=[523,659,784,880,1047,1318][Math.min(5,e.streak-1)];
         play(tone,0,tone,.26);play(tone*1.5,.074,tone*1.5,.21);
+      }else if(e.rescue){
+        play(390,0,840,.22);play(880,.115,1100,.19);
       }else play(145,0,62,.2,'triangle');
-      let msg=e.rescue?'Захист спрацював!':e.shield?'Захист від промаху!':e.grow?'Ширину відновлено!':
+      let msg=e.rescue?'Захист спрацював!':e.shield?'Захист від промаху!':e.grow?'Дах став ширшим!':
         e.perfect?'Ідеально!'+(e.streak>1?' ×'+e.streak:''):n===1?'Перший поверх!':'';
       if(unlocked)msg='Новий стиль · '+unlocked[0];
       else if(n===25)msg='Вітаємо в космосі!';
@@ -114,7 +126,7 @@
   }
   function show(which){
     cancelAnimationFrame(frame);frame=0;
-    mode=which;
+    mode=which;modal.dataset.mode=mode;
     const content=$('content'),actions=modal.querySelector('footer');
     content.replaceChildren();actions.replaceChildren();
     $('heading').textContent=({help:'Як грати',guide:'Як грати',design:'Стиль будівлі',pause:'Пауза',
@@ -124,6 +136,16 @@
     };
     const info=(text,cls)=>add(content,'p',text,cls);
     const action=(text,fn)=>{const b=add(actions,'button',text);b.onclick=fn;return b};
+    function card(){
+      const title=game.n+' '+plural(game.n);
+      const canvas=add(content,'canvas','','postcard');
+      canvas.width=1200;canvas.height=630;
+      canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Вежа · '+title);
+      Panorama.postcard(canvas,game,style,title);
+      const link=add(content,'a','Зберегти листівку','download');
+      link.href='#';link.download='Хмарочос-'+game.n+'.png';
+      link.onclick=()=>{link.href=canvas.toDataURL('image/png')};
+    }
     if(mode==='design'){
       const grid=add(content,'div');grid.id='styles';
       for(const [i,[name,needed]] of styles.entries()){
@@ -142,23 +164,28 @@
       action('До гри',close);
     }else if(mode==='help'||mode==='guide'){
       info('Торкнися екрана або натисни пробіл, щоб відпустити поверх. Він падає прямо вниз.');
-      info('Цілься в центр даху. Коли лінія зелена, поверх ляже ідеально. Край, що звисає, відколеться.');
-      info('Три точні влучання поспіль розширять дах. Якщо він уже повний, отримаєш захист від одного промаху.');
+      info('Зелена галочка означає точне влучання. Кораловий край відколеться. Якщо бачиш хрестик, зачекай.');
+      info('Збери три зірки за точні влучання поспіль, щоб розширити дах. Якщо він уже повний, отримаєш захист від одного промаху.');
       info('На 25-му поверсі починається космос. Будуй далі без обмежень!','hint');
       action('Зрозуміло',exit);
     }else if(mode==='confirm'){
       info('Поточна вежа зникне. Твій рекорд і відкриті стилі залишаться.');
       action('Продовжити гру',close);action('Почати спочатку',reset);
     }else{
-      info(game.n+' '+plural(game.n),'total');
       if(mode==='result'){
-        info('Точних влучань · '+game.perfect+' із '+game.n);
-        info('Найкраща серія у грі · '+game.longest+'   /   За весь час · '+recordStreak,'hint');
+        card();
+        const stats=add(content,'div','','stats');
+        for(const [value,label] of [[game.perfect,'Точно'],[game.longest,'Найдовша серія'],[best,'Рекорд']]){
+          const col=add(stats,'div');
+          add(col,'b',value);add(col,'span',label);
+        }
         const next=styles.find(([,at])=>at>best);
         if(next)info('Ще '+(next[1]-best)+' '+plural(next[1]-best)+' до стилю «'+next[0]+'».','hint');
         action('Ще раз',reset);action('Обрати стиль',()=>{reset();show('design')});
       }else{
-        info('Рекорд · '+best+'   /   Серія · '+game.streak);
+        info(game.n+' '+plural(game.n),'total');
+        info('Рекорд · '+best+'   /   Точних влучань поспіль · '+game.streak);
+        info('Найдовша серія за весь час · '+recordStreak,'hint');
         if(game.shield)info('Є захист від одного промаху.','hint');
         action('Продовжити',close);
         action('Як грати',()=>show('guide'));action('Почати спочатку',()=>show('confirm'));
@@ -185,7 +212,7 @@
       if(playing&&!e.repeat)show('pause');return;
     }
     if(!['Space','Enter','ArrowDown'].includes(e.code))return;
-    if(e.code==='Enter'&&e.target.closest('header'))return;
+    if(e.target.closest('header')&&(e.code==='Enter'||e.code==='Space'&&e.target.matches(':focus-visible')))return;
     e.preventDefault();if(!e.repeat)release();
   });
   function suspend(){

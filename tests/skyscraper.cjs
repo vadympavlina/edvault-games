@@ -5,7 +5,11 @@ const copy=s=>JSON.parse(JSON.stringify(H.snapshot(s)));
 function place(s,dx){
   const x=H.top(s).x+dx;
   s.loadX=x;
+  const before=H.alignment(s);
   assert.ok(H.drop(s));
+  assert.deepEqual(s.hit,before);
+  if(!before.rescue)for(const t of [0,.15,.6,.99,1])assert.equal(H.fallingX(s,t),x);
+  else assert.equal(H.fallingX(s,1),H.top(s).x);
   assert.ok(!H.drop(s));
   H.tick(s,.21);
   assert.equal(s.loadX,x);
@@ -47,6 +51,30 @@ function place(s,dx){
   }
   assert.equal(H.zone(s.n)[0],25);
   assert.deepEqual(copy(H.create(copy(s))),copy(s));
+}
+for(const side of [-1,1]){
+  const s=H.create();
+  const first=place(s,side*136);
+  assert.equal(first.contact,84);
+  assert.equal(first.contactX,side*68);
+  const narrow=place(s,-side*81);
+  assert.equal(narrow.contact,3);
+  assert.equal(narrow.w,H.MIN);
+  const nearEdge=place(s,side*39);
+  assert.equal(nearEdge.contact,1);
+  assert.equal(nearEdge.w,H.MIN);
+  assert.equal(place(s,side*40).type,'miss');
+}
+for(const n of [0,10,25,100]){
+  const s=H.create();s.n=n;
+  const hz=1000;
+  let inTarget=0;
+  for(let i=0;i<hz*2;i++){
+    s.loadX=H.position(s,i/hz);
+    if((n%2?-1:1)*s.loadX<0)break;
+    if(H.alignment(s).perfect)inTarget++;
+  }
+  assert.ok(inTarget*2>=(n===0?230:100),'target window too short');
 }
 for(const fps of [30,60,90,120]){
   const s=H.create();

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 const {chromium,webkit}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.argv[2]||'http://127.0.0.1:8298/';
 const key='edvault.skyscraper.v1';
@@ -61,7 +62,15 @@ for(const engine of [chromium,webkit]){
     },key);
     await p.reload();await click('footer button');
     assert.equal(await p.innerText('#zone'),'Відкритий космос');
-    assert.ok(await p.isVisible('#shield'));await capture('space');
+    assert.ok(await p.isVisible('#shield'));
+    assert.equal(await p.locator('#meter .lit').count(),2);
+    assert.equal(await p.innerText('#chain'),'Серія ×26');
+    assert.ok(await p.evaluate(()=>{
+      const zone=document.querySelector('#zone').getBoundingClientRect();
+      const track=document.querySelector('#track').getBoundingClientRect();
+      return zone.bottom<=track.top&&zone.right<=innerWidth;
+    }));
+    await capture('space');
     await click('#pause');await click('footer button:nth-child(3)');await click('footer button:last-child');
     await click('#design');assert.equal(await p.locator('.choice:disabled').count(),0);
     await click('.choice:nth-child(3)');assert.equal((await state()).style,2);
@@ -81,8 +90,25 @@ for(const engine of [chromium,webkit]){
     await click('#drop');
     await p.waitForSelector('dialog[open]');
     assert.equal((await state()).run,null);assert.equal((await state()).best,26);
-    await capture('end');await click('footer button:first-child');
+    await capture('end');
+    const [png]=await Promise.all([p.waitForEvent('download'),click('.download')]);
+    assert.equal(png.suggestedFilename(),'Хмарочос-1.png');
+    const bytes=await readFile(await png.path());
+    assert.equal(bytes.toString('ascii',1,4),'PNG');
+    assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)],[1200,630]);
+    if(mobile){
+      for(const [width,height] of [[320,568],[568,320],[844,390]]){
+        await p.setViewportSize({width,height});await p.waitForTimeout(100);
+        await capture('card');
+        const heading=await p.locator('#heading').boundingBox();
+        const dismiss=await p.locator('#dismiss').boundingBox();
+        assert.ok(heading.x+heading.width+4<=dismiss.x,'heading too close to dismiss button');
+        const button=await p.locator('footer button:first-child').boundingBox();
+        assert.ok(button.y>=0&&button.y+button.height<=height,'retry button out of reach');
+      }
+    }
+    await click('footer button:first-child');
     assert.ok(await p.isVisible('#intro'));assert.deepEqual(errors,[]);
-    console.log(engine.name(),'catalog, layout, controls, resume, progression, space, styles, game over, retry OK');
+    console.log(engine.name(),'catalog, layout, controls, resume, progression, space, styles, game over, PNG download, retry OK');
   }finally{await b.close()}
 }

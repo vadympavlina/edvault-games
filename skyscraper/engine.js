@@ -28,11 +28,14 @@ const Hoist=(()=>{
     return {n,stack:stack.slice(),perfect,longest,streak,shield};
   }
   const range=s=>Math.min(137,top(s).w*.52+58);
-  const tolerance=s=>Math.max(7,14-Math.min(s.n,21)*.25-(WIDTH-top(s).w)*.014);
+  // Keep the centre pass readable as the crane speeds up or the roof narrows.
+  const tolerance=s=>Math.max(8,14-Math.min(s.n,21)*.2-(WIDTH-top(s).w)*.011);
   function position(s,age=s.age){
     const sign=s.n%2?-1:1;
     const speed=1.66+Math.min(1.34,s.n*.042);
-    return top(s).x+sign*range(s)*Math.cos(age*speed);
+    const u=Math.cos(age*speed);
+    // The period and endpoints stay fixed. Slow down near the centre mark.
+    return top(s).x+sign*range(s)*u*(.42+.58*u*u);
   }
   function alignment(s){
     const b=top(s),dx=s.loadX-b.x,amount=Math.abs(dx);
@@ -41,7 +44,12 @@ const Hoist=(()=>{
     const reward=streak>0&&streak%3===0;
     const grow=reward?Math.min(34,WIDTH-b.w):0;
     const w=perfect?b.w+grow:lost?b.w:Math.max(MIN,b.w-amount);
-    return {perfect,miss:lost&&!s.shield,rescue:lost&&s.shield,streak,grow,
+    const overlap=Math.max(0,b.w-amount);
+    // The true contact patch can be smaller than the minimum playable roof.
+    // Show it during aiming, then extend the ledge only after contact.
+    const contact=perfect?b.w:overlap;
+    const contactX=perfect?b.x:b.x+dx*.5;
+    return {contact,contactX,direction:Math.sign(dx),perfect,miss:lost&&!s.shield,rescue:lost&&s.shield,streak,grow,
       shield:reward&&!grow&&!s.shield,x:b.x+Math.sign(dx)*Math.max(0,b.w-w)*.5,w};
   }
   function drop(s){
@@ -51,6 +59,11 @@ const Hoist=(()=>{
   }
   function progress(s){
     return clamp(s.age/({drop:.24,settle:.42,miss:.51}[s.phase]||1));
+  }
+  function fallingX(s,p){
+    // Only an active shield can divert a falling floor.
+    if(!s.hit?.rescue)return s.loadX;
+    return s.loadX+(s.hit.x-s.loadX)*ease(p);
   }
   function tick(s,dt){
     if(s.phase==='over')return;
@@ -73,6 +86,6 @@ const Hoist=(()=>{
     s.phase='settle';
     return {type:'land',previous,...a};
   }
-  return {WIDTH,MIN,HEIGHT,BASE,VISIBLE,styles,zones,zone,count,clamp,ease,top,create,snapshot,position,alignment,progress,drop,tick};
+  return {WIDTH,MIN,HEIGHT,BASE,VISIBLE,styles,zones,zone,count,clamp,ease,top,create,snapshot,position,alignment,fallingX,progress,drop,tick};
 })();
 if(typeof module!=='undefined')module.exports=Hoist;

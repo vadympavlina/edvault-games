@@ -66,7 +66,7 @@ const games = [{
  badge:'Платформер',keywords:'лисеня лисичка лис платформи платформер аркада 2D стрибки сонячна долина хмарні острови небо сова зірки lumo',
  desc:'Допоможи Лумо розвіяти чари двох світів. Стрибай між островами, лови вітер і збери 72 зірки на 24 рівнях!'
 },{
- title:'Хмарочос',cat:'arcade',url:'skyscraper/',cover:'skyscraper/card.webp',banner:'skyscraper/banner.webp',
+ title:'Хмарочос',cat:'arcade',url:'skyscraper/',cover:'skyscraper/card.webp?v=2',banner:'skyscraper/banner.webp?v=2',
  badge:'Нова гра',keywords:'будувати вежа кран будівництво місто будинки поверхи висота один дотик космос хмарочос skyscraper tower',
  desc:'Скидай поверхи одним дотиком. Влучай у центр, відкривай нові стилі та збудуй вежу від набережної до зірок!'
 }];
