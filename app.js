@@ -55,8 +55,12 @@ const games = [{
  desc:'Переливай зілля та збирай кожен колір в окрему колбу. На тебе чекають 60 рівнів без таймера.'
 },{
  title:'Котяча парковка',cat:'brain',url:'cat-parking/',cover:'cat-parking/card.webp',banner:'cat-parking/banner.webp',
- badge:'Нова гра',keywords:'котики коти кіт авто машинки автомобілі паркінг парковка затор логіка головоломка ключ cat parking',
+ badge:'Головоломка',keywords:'котики коти кіт авто машинки автомобілі паркінг парковка затор логіка головоломка ключ cat parking',
  desc:'Знайди вільний виїзд і випусти котиків із затору. Попереду 60 парковок із ключами, замками й крутими поворотами!'
+},{
+ title:'Желейний переполох',cat:'brain',url:'jelly/',cover:'jelly/card.webp',banner:'jelly/banner.webp',
+ badge:'Нова гра',keywords:'желейки желе солодощі цукерки блоки кольори головоломка ключі портал лід лабіринт jelly slide',
+ desc:'Тягни желейок до воріт їхнього кольору. Розтопи лід, знайди ключі й відкрий портали на 120 рівнях!'
 }];
 // Порядок у games визначає збережені ідентифікатори в обраному й історії.
 const featured = games.filter(g=>g.banner&&g.url).reverse();
@@ -169,7 +173,7 @@ function card(g){
 function feature(){
  const g=featured[slide];
  if(!g)return "";
- return `<section class="hero" aria-label="Рекомендовані ігри">
+ return `<section class="hero${g.title.length>17?' long-title':''}" aria-label="Рекомендовані ігри">
    <div class="scenery" style="background-image:url(${g.banner})"></div>
    <div class="hero-info">
      <div class="eyebrow">${icon('bolt')}${g.badge||'Вибір редакції'}</div>
