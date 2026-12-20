@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Хмарочос · Edvault Games</title>
+<meta name="theme-color" content="#288fda">
+<meta name="description" content="Будуй хмарочос одним дотиком. Став поверхи точно, відкривай стилі будівлі й дістанься космосу. Безкоштовна гра для телефона і комп’ютера.">
+<link rel="canonical" href="https://games.edvault.online/skyscraper/">
+<link rel="icon" href="icon.svg">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="uk_UA">
+<meta property="og:site_name" content="Edvault Games">
+<meta property="og:url" content="https://games.edvault.online/skyscraper/">
+<meta property="og:title" content="Хмарочос · Edvault Games">
+<meta property="og:description" content="Складай кольорові поверхи, будуй від набережної до зірок і встанови власний рекорд.">
+<meta property="og:image" content="https://games.edvault.online/skyscraper/cover.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Кран піднімає барвистий поверх над містом на березі затоки. Хмарочос.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://games.edvault.online/skyscraper/cover.png">
+<link rel="preload" href="harbor.webp" as="image">
+<link rel="stylesheet" href="style.css">
+<script defer src="engine.js"></script>
+<script defer src="art.js"></script>
+<script defer src="view.js"></script>
+<script defer src="game.js"></script>
+</head>
+<body>
+<svg id="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="trophy" viewBox="0 0 28 28"><path fill="#ffa524" d="M7 5H2q0 10 8 10m11-10h5q0 10-8 10M12 16h4v6h-4z"/><path fill="#ffdb48" d="M6 3h16q0 15-8 15T6 3Zm4 19h8l2 3H8z"/><path fill="#fff6be" stroke="none" d="m14 5 1.6 3.1 3.3.5-2.5 2.2.6 3.3-3-1.6-3 1.6.6-3.3-2.5-2.2 3.3-.5Z"/></symbol>
+ <symbol id="return" viewBox="0 0 24 24"><path d="M20 12H4l8-8M4 12l8 8"/></symbol>
+ <symbol id="on" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z" fill="currentColor"/><path d="M16 8q4 4 0 8m3-11q6 7 0 14"/></symbol>
+ <symbol id="off" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z" fill="currentColor"/><path d="m17 9 5 6m0-6-5 6"/></symbol>
+ <symbol id="pause-icon" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="5"/></symbol>
+ <symbol id="info" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 9 4q-3 1-3 4m0 4v.2"/></symbol>
+ <symbol id="roller" viewBox="0 0 24 24"><rect x="2" y="3" width="16" height="7" rx="2" fill="#ffbd37"/><path d="M18 6h3v6l-10 3v5"/><path d="M11 17v4" stroke-width="5"/></symbol>
+ <symbol id="down" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7M12 3v13M5 21h14"/></symbol>
+ <symbol id="shield-icon" viewBox="0 0 24 24"><path fill="#27ddb1" d="m12 2 9 4v6q0 6-9 10-9-4-9-10V6Z"/><path d="m8 11 3 3 5-5"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+ <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M8 9V7a4 4 0 0 1 8 0v2"/></symbol>
+</svg>
+<main>
+ <div id="sea"></div><div id="sunset"></div><div id="dusk"></div><div id="space"></div>
+ <button id="drop" aria-label="Відпустити поверх" aria-keyshortcuts="Space Enter ArrowDown"><canvas id="city" aria-hidden="true"></canvas></button>
+ <div id="intro">
+  <h1><canvas id="title" width="1200" height="260">Хмарочос</canvas></h1>
+  <div id="prompt"><svg><use href="#down"/></svg><span>Скинути поверх</span><kbd>Пробіл</kbd></div>
+ </div>
+ <header>
+  <div class="group">
+   <a href="../" id="home" aria-label="До каталогу Edvault Games" title="До каталогу"><svg><use href="#return"/></svg></a>
+   <div id="record"><svg><use href="#trophy"/></svg><div><small>Рекорд</small><b id="best">0</b></div></div>
+  </div>
+  <div class="group">
+   <button id="design" aria-label="Стиль будівлі" title="Стиль будівлі"><svg><use href="#roller"/></svg></button>
+   <button id="sound" aria-label="Звук" title="Звук"><svg><use href="#on"/></svg></button>
+   <button id="help" aria-label="Як грати" title="Як грати"><svg><use href="#info"/></svg></button>
+   <button id="pause" aria-label="Пауза" title="Пауза (Esc)" hidden><svg><use href="#pause-icon"/></svg></button>
+  </div>
+ </header>
+ <div id="score" hidden>
+  <b id="height">0</b><small id="label">Поверхів</small>
+  <div id="meter" aria-label="Серія точних влучань"><i></i><i></i><i></i></div>
+  <svg id="shield" aria-label="Захист від промаху" hidden><use href="#shield-icon"/></svg>
+ </div>
+ <div id="feedback" role="status"></div>
+ <div id="zone" hidden></div>
+</main>
+<dialog aria-labelledby="heading">
+ <button id="dismiss" aria-label="Закрити"><svg><use href="#close"/></svg></button>
+ <h2 id="heading"></h2><div id="content"></div><footer></footer>
+</dialog>
+</body>
+</html>
